@@ -8,7 +8,7 @@ const CHAT_LIMIT := 200
 const CHAT_HISTORY := 60
 const NAME_LIMIT := 20
 const PORT := 27880
-const MAX_GUESTS := 7
+const MAX_PLAYERS := 6
 const SEND_INTERVAL := 0.0667
 const JOIN_TIMEOUT := 10.0
 
@@ -36,7 +36,7 @@ func _ready() -> void:
 func host() -> void:
 	reset_peer()
 	var peer := ENetMultiplayerPeer.new()
-	var result := peer.create_server(PORT, MAX_GUESTS)
+	var result := peer.create_server(PORT, MAX_PLAYERS - 1)
 	if result != OK:
 		status_changed.emit(tr("Не удалось открыть UDP-порт %d.") % PORT)
 		return
@@ -140,7 +140,7 @@ func leave(message: String = "") -> void:
 func on_connection_failed() -> void:
 	if pending:
 		reset_peer()
-		status_changed.emit(tr("Сервер недоступен. Проверь IP и UDP-порт %d.") % PORT)
+		status_changed.emit(tr("Не удалось подключиться. В сессии может не быть свободных мест (лимит — %d игроков). Проверь IP и UDP-порт %d.") % [MAX_PLAYERS, PORT])
 
 func on_server_disconnected() -> void:
 	if active:

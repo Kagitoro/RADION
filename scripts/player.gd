@@ -23,6 +23,10 @@ const LEFT_ARM_LAYER := 7
 var dj_rig: GuestModel
 ## Index in dj_rig.arms of the arm on the player's right (the one that drinks and smokes),
 ## and the sign of its side in skeleton space (the model is turned around).
+var smoking_motion := false
+var reflected_grip_basis := Basis.IDENTITY
+var reflected_hand: Node3D
+var reflected_fingers: Skeleton3D
 var drink_arm := 1
 var arm_side := -1.0
 var dj_mouth: Node3D
@@ -109,9 +113,17 @@ func fall_over() -> void:
 	)
 var surface_at: Callable
 var step_audio: AudioStreamPlayer
-var steps := {}
 var step_distance := .26
+const STEP_SOUNDS := {
+	"wood": [preload("res://assets/audio/footsteps/default_wood_footstep.1.ogg"), preload("res://assets/audio/footsteps/default_wood_footstep.2.ogg")],
+	"tile": [preload("res://assets/audio/footsteps/default_hard_footstep.1.ogg"), preload("res://assets/audio/footsteps/default_hard_footstep.2.ogg")],
+	"rug": [preload("res://assets/audio/footsteps/default_dirt_footstep.1.ogg"), preload("res://assets/audio/footsteps/default_dirt_footstep.2.ogg")],
+}
 var step_index := 0
+var foot_indices := PackedInt32Array()
+var previous_lead := 0.0
+var lead_velocity := 0.0
+var gait_clip := &""
 
 func _ready() -> void:
 	floor_snap_length = .22
@@ -216,7 +228,7 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor():
 		head_bob += delta*pace*5.4
 	var bob := Vector3(sin(head_bob*.5)*.007,absf(sin(head_bob))*.013,0) if pace>.15 and is_on_floor() else Vector3.ZERO
-	camera.position = camera.position.lerp(camera_rest+bob+action_shift,minf(1,delta*14))
+	camera.position = camera.position.lerp(camera_rest+bob+action_shift+Vector3.FORWARD*.105*smoothstep(.35,1.35,-pitch),minf(1,delta*14))
 	camera.fov = lerpf(camera.fov,(76.0 if running and pace>2 else 72.0)+action_fov,minf(1,delta*5))
 	if is_on_floor() and global_position.y>-.25:
 		safe_floor = global_position
@@ -230,7 +242,7 @@ func make_body() -> void:
 		if loaded!=null:
 			templates[asset] = loaded
 	var rig := GuestModel.new()
-	var ready := rig.setup_psx(templates,false,2,1.0,1.0,Color("#c99570"),Color("#454b68"),Color("#303645"))
+	var ready := rig.setup_psx(templates,false,2,1.0,1.0,Color("#c99570"),Color("#454b68"),Color("#303645"),false,true)
 	for template in templates.values():
 		template.free()
 	if ready:
@@ -319,7 +331,9 @@ func update_body(delta: float) -> void:
 	action_grip.rotation = tilt
 
 func update_dj_body(delta: float, moving: bool) -> void:
-	dj_rig.pose(delta,moving,1.0,false,0.0)
+	if reflected_hand:
+		reflected_hand.hide()
+	dj_rig.pose(delta,moving,Vector2(velocity.x,velocity.z).length()/WALK_SPEED,false,0.0)
 	var skeleton: Skeleton3D = dj_rig.skeleton
 	if kneel_amount>0:
 		dj_rig.kneel(kneel_amount,sin(retch_clock*12))
@@ -345,6 +359,8 @@ func update_dj_body(delta: float, moving: bool) -> void:
 		if dj_rig.arms.size()==2:
 			follow_view_hand(view_model.left,view_model.left_pivot,1-drink_arm,-arm_side)
 		action_grip.global_position = skeleton.to_global(skeleton.get_bone_global_pose(arm.z).origin)
+		if view_model.right_pivot.is_visible_in_tree():
+			pose_reflected_hand(skeleton, arm.z)
 		return
 	var idle := Vector3(.25*arm_side,1.09,.33) if action_amount > .001 else skeleton.get_bone_global_pose(arm.z).origin
 	# Tuned for the +x arm (x mirrored for the other side: roll flips, pitch stays).
@@ -365,6 +381,23 @@ func update_dj_body(delta: float, moving: bool) -> void:
 	action_grip.global_position = skeleton.to_global(skeleton.get_bone_global_pose(arm.z).origin)
 	action_grip.rotation = tilt
 
+func pose_reflected_hand(body_skeleton: Skeleton3D, wrist: int) -> void:
+	var hand := view_model.right
+	if reflected_hand == null:
+		reflected_hand = FPHand.ARM_MODEL.instantiate()
+		avatar.add_child(reflected_hand)
+		reflected_fingers = reflected_hand.find_children("*","Skeleton3D",true,false)[0]
+		for mesh: MeshInstance3D in reflected_hand.find_children("*","MeshInstance3D",true,false):
+			mesh.layers = 4
+			mesh.visible = mesh.mesh.surface_get_material(0).resource_name == "Skin"
+			mesh.extra_cull_margin = 1.0
+	reflected_hand.show()
+	reflected_hand.global_transform = Transform3D(reflected_grip_basis, action_grip.global_position) * hand.arm.transform
+	for i in reflected_fingers.get_bone_count():
+		reflected_fingers.set_bone_pose(i, hand.skeleton.get_bone_pose(i))
+	reflected_fingers.set_bone_pose_scale(reflected_fingers.find_bone("forearm"), Vector3.ONE * .002)
+	body_skeleton.set_bone_pose_scale(wrist, Vector3.ONE * .002)
+
 ## World point of the viewmodel moved onto the body: the viewmodel brings items to a
 ## presentation "mouth" a little below and in front of the real one, so near the
 ## lips (action_amount) points are shifted by that difference.
@@ -380,9 +413,29 @@ func follow_view_hand(hand: FPHand, pivot: Node3D, index: int, side: float) -> v
 	var skeleton: Skeleton3D = dj_rig.skeleton
 	var arm := dj_rig.arms[index]
 	var wrist := view_to_body(hand.global_position)
+	var grip_basis := hand.global_basis.orthonormalized()
+	if smoking_motion:
+		var socket := dj_mouth.global_transform.orthonormalized()
+		var grip_position := socket.inverse() * wrist
+		if hand == view_model.right:
+			var filter_in_hand := hand.to_local(pivot.to_global(PartyConsumables.CIG_IN_HAND))
+			var view_filter := hand.to_global(filter_in_hand)
+			var lip_target := view_model.mouth.to_global(PartyConsumables.LIP_VIEW_OFFSET)
+			var contact := 1.0-smoothstep(.012,.19,view_filter.distance_to(lip_target))
+			var item_basis := Basis.from_euler(PartyConsumables.LIPS_TURN)
+			var socket_grip := item_basis * Basis.from_euler(PartyConsumables.CIG_HAND_TURN).inverse()
+			grip_basis = grip_basis.slerp(socket.basis * socket_grip, contact)
+			var contact_wrist := item_basis * PartyConsumables.FILTER_SEAT - socket_grip * filter_in_hand
+			grip_position = grip_position.lerp(contact_wrist, contact)
+		# Reserve space in front of the lips for the fingers, including the cupping hand.
+		var near_face := (1.0-smoothstep(.115,.245,absf(grip_position.x))) * (1.0-smoothstep(.065,.15,absf(grip_position.y)))
+		grip_position.z = lerpf(grip_position.z,minf(grip_position.z,-.042),near_face)
+		wrist = socket * grip_position
+	if hand == view_model.right:
+		reflected_grip_basis = grip_basis
 	dj_rig.point_arm(arm,skeleton.to_local(wrist),Vector3(.72*side,-1,-.28))
 	# Fingers run along -Z of the hand; the hand bone runs along its own +Y.
-	var fingers := -hand.global_basis.z.normalized()
+	var fingers := -grip_basis.z.normalized()
 	var want := (skeleton.global_basis.orthonormalized().inverse()*fingers).normalized()
 	var current := skeleton.get_bone_global_pose(arm.z).basis.orthonormalized()
 	dj_rig.set_joint_rotation(arm.z,Basis(Quaternion(current.y.normalized(),want))*current)
@@ -453,52 +506,41 @@ func arm_basis(direction: Vector3) -> Basis:
 
 func setup_steps() -> void:
 	step_audio = AudioStreamPlayer.new()
-	step_audio.volume_db = -20
+	if is_instance_valid(dj_rig):
+		for name in ["LeftFoot","RightFoot"]:
+			foot_indices.append(dj_rig.skeleton.find_bone(name))
 	add_child(step_audio)
-	for surface in ["wood","tile","rug"]:
-		var variants: Array[AudioStreamWAV] = []
-		for index in range(3):
-			variants.append(synthesize_step(surface,index))
-		steps[surface] = variants
-
-func synthesize_step(surface: String, index: int) -> AudioStreamWAV:
-	const RATE := 24000
-	var pcm := PackedByteArray()
-	pcm.resize(5400*2)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7759+index*137
-	var filtered := 0.0
-	var frequency := {"wood":96.0,"tile":126.0,"rug":67.0}[surface] as float
-	var brightness := {"wood":.075,"tile":.12,"rug":.035}[surface] as float
-	for i in range(pcm.size()/2):
-		var t := float(i)/RATE
-		var noise := rng.randf_range(-1.0,1.0)
-		filtered = lerpf(filtered,noise,.15)
-		var heel := sin(TAU*(frequency+index*6)*t)*exp(-t*62.0)*.29
-		var toe := maxf(0.0,t-.064)
-		var cloth := filtered*(exp(-t*43.0)+(exp(-toe*47.0)*minf(1.0,toe*320.0))*.55)
-		var click := filtered*exp(-t*55.0)*brightness
-		var attack := smoothstep(0.0,.023,t)
-		var sample := (heel*.71+cloth*.64+click)*attack
-		pcm.encode_s16(i*2,roundi(clampf(sample,-1,1)*32767))
-	var wav := AudioStreamWAV.new()
-	wav.format = AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate = RATE
-	wav.data = pcm
-	return wav
 
 func update_steps(direction: Vector3) -> void:
-	if airborne or not is_on_floor() or direction.length_squared()<.01:
+	var dx := get_position_delta()
+	if airborne or not is_on_floor() or direction.length_squared()<.01 or Vector2(dx.x,dx.z).length_squared()<.000001:
+		gait_clip = &""
 		return
-	var displacement := get_position_delta()
-	step_distance += Vector2(displacement.x,displacement.z).length()
-	var stride := RUN_STRIDE if Input.is_action_pressed("run") else WALK_STRIDE
-	if step_distance<stride:
-		return
-	step_distance -= stride
+	if foot_indices.size()==2 and not foot_indices.has(-1):
+		var sk: Skeleton3D = dj_rig.skeleton
+		var lead := sk.get_bone_global_pose(foot_indices[0]).origin.z - sk.get_bone_global_pose(foot_indices[1]).origin.z
+		if gait_clip != dj_rig.clip:
+			gait_clip = dj_rig.clip
+			previous_lead = lead
+			lead_velocity = 0.0
+			return
+		var change := lead - previous_lead
+		previous_lead = lead
+		if absf(change) < .0001:
+			return
+		var planted := lead_velocity * change < 0 and absf(lead) > .075
+		lead_velocity = change
+		if not planted or gait_clip not in [&"walk",&"run"]:
+			return
+	else:
+		step_distance += Vector2(dx.x,dx.z).length()
+		if step_distance < WALK_STRIDE:
+			return
+		step_distance -= WALK_STRIDE
 	var surface := str(surface_at.call(global_position)) if surface_at.is_valid() else "wood"
-	step_audio.stream = steps[surface][step_index%3]
-	step_audio.pitch_scale = 1.0+float(step_index%5-2)*.035
+	step_audio.stream = STEP_SOUNDS.get(surface,STEP_SOUNDS["wood"])[step_index%2]
+	step_audio.volume_db = -13.0 if surface == "rug" else -10.0
+	step_audio.pitch_scale = (.88 if surface == "rug" else 1.0)+float(step_index%5-2)*.035
 	step_audio.play()
 	step_index += 1
 

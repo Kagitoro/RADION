@@ -4,7 +4,7 @@ extends Control
 ## actions (right), cancel (bottom), emotes (left). Inventory, actions and
 ## emotes open their own page with an animated swap; every entry shows an icon
 ## with its name underneath. LMB picks, RMB or the centre goes back, releasing
-## Tab (or Esc) closes everything.
+## Tab on the root confirms the direction. Esc cancels from any page.
 
 signal item_chosen(page: String, id: String)
 
@@ -25,6 +25,7 @@ var page := "root"
 ## page -> Array of {id, label, icon, count (-1 none), enabled}
 var pages := {}
 var opened := false
+var opening_tab_held := false
 ## 0 closed .. 1 open (show / hide animation).
 var appear := 0.0
 ## 0 just switched .. 1 settled (page swap animation).
@@ -44,10 +45,10 @@ func _ready() -> void:
 
 func open(content: Dictionary) -> void:
 	pages = content
-	set_page("root", false)
 	opened = true
+	opening_tab_held = true
 	show()
-	Input.warp_mouse(get_viewport_rect().size * 0.5)
+	set_page("root", false)
 	animate_to(1.0, 0.22, Tween.TRANS_BACK)
 
 func close() -> void:
@@ -71,7 +72,7 @@ func set_page(name: String, animated := true) -> void:
 	hover = -1
 	hover_glow.resize(items().size())
 	hover_glow.fill(0.0)
-	Input.warp_mouse(get_viewport_rect().size * 0.5)
+	warp_mouse(size * 0.5)
 	if is_instance_valid(swap_motion):
 		swap_motion.kill()
 	if not animated:
@@ -128,7 +129,19 @@ func pick(point: Vector2) -> int:
 func _input(event: InputEvent) -> void:
 	if not opened:
 		return
-	if event.is_action_released("inventory") or event.is_action_pressed("pause"):
+	if event.is_action("inventory"):
+		get_viewport().set_input_as_handled()
+		if event.is_action_released("inventory") and opening_tab_held:
+			opening_tab_held = false
+			if page == "root":
+				if hover < 0:
+					finish()
+				else:
+					choose(hover, get_local_mouse_position())
+		elif event.is_action_pressed("inventory") and not opening_tab_held:
+			finish()
+		return
+	if event.is_action_pressed("pause"):
 		finish()
 		get_viewport().set_input_as_handled()
 

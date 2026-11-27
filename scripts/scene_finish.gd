@@ -100,7 +100,7 @@ func setup_mirror() -> void:
 	glass.hide()
 	mirror_view = SubViewport.new()
 	mirror_view.world_3d = home.get_world_3d()
-	mirror_view.size = Vector2i(clampi(roundi(288.0*width/height),96,576),288)
+	mirror_view.size = Vector2i(clampi(roundi(576.0*width/height),192,1152),576)
 	mirror_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(mirror_view)
 	mirror_camera = Camera3D.new()

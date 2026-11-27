@@ -1,7 +1,7 @@
 class_name VisualQuality
 extends RefCounted
 ## One pass that lifts the whole scene out of the flat "untextured box" look:
-## Forward+ post effects (SSAO, SSIL, SSR, glow, fog, grading), shadows on the
+## Forward+ post effects (SSIL, SSR, glow, fog, grading), shadows on the
 ## room lamps and a subtle procedural surface detail on every plain material.
 ## On the Compatibility fallback renderer the unsupported effects are skipped.
 
@@ -16,7 +16,7 @@ const WALL_PENALTY := 7.0
 const KEEP_BONUS := 1.5
 const SHADOW_FADE := .35
 ## Graphics quality (pause/main menu): 0 low, 1 medium, 2 high.
-## Low: no SSAO/SSIL/SSR/fog, no lamp shadows. Medium: SSAO + fog, 2 shadows. High: everything, 4 shadows.
+## Low: no SSAO/SSIL/SSR/fog, no lamp shadows. Medium: fog, 2 shadows. High: everything, 4 shadows.
 const SHADOW_BUDGETS := [0,3,5]
 const LEVEL_NAMES := ["Низкая","Средняя","Высокая"]
 static var level := 2
@@ -54,15 +54,6 @@ static func environment(env: Environment) -> void:
 		env.set_glow_level(level,[0.0,.6,1.0,.8,.5,.3,0.0][level])
 	if not forward_plus():
 		return
-	env.ssao_enabled = true
-	env.ssao_radius = .9
-	env.ssao_intensity = 1.7
-	env.ssao_power = 1.4
-	env.ssao_detail = .6
-	env.ssao_light_affect = .05
-	env.ssil_enabled = true
-	env.ssil_radius = 3.0
-	env.ssil_intensity = .55
 	env.ssr_enabled = true
 	env.ssr_max_steps = 48
 	env.ssr_fade_in = .2
@@ -101,8 +92,8 @@ static func set_level(value: int) -> void:
 	for env in environments:
 		if env==null:
 			continue
-		env.ssao_enabled = rich and level>=1
-		env.ssil_enabled = rich and level>=2
+		env.ssao_enabled = false # Avoid screen-space bands on flat interior surfaces.
+		env.ssil_enabled = false
 		env.ssr_enabled = rich and level>=2
 		env.volumetric_fog_enabled = rich and level>=1
 	# Lower shadow filtering on medium/low: fewer samples per shadowed pixel.

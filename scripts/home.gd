@@ -100,6 +100,7 @@ func _ready() -> void:
 	openings.install_studio_windows()
 	for id in records:
 		apply_item(id)
+	preload("res://scripts/kitchen_finish.gd").fit_dining_set(self)
 	bind_lights_to_fixtures()
 	scene_finish.sync_ceilings()
 	if WalkSession.active:
@@ -284,6 +285,21 @@ func rebuild_body(id: String) -> void:
 	var size := dimensions(s)
 	var floor_item := str(s.kind) == "floor"
 	var opening := openings.kind(s)
+	var model: Node3D = nodes[id]
+	if model.has_meta("furniture_collision"):
+		var bounds: Array = model.get_meta("furniture_collision")
+		if bounds.is_empty():
+			return
+		var furniture := StaticBody3D.new()
+		furniture.collision_layer = PICK_MASK | 1
+		furniture.collision_mask = 0
+		furniture.set_meta("item_id", id)
+		ground_root.add_child(furniture)
+		furniture.global_transform = model.global_transform.orthonormalized()
+		for box: AABB in bounds:
+			openings.shape(furniture, box.get_center() * model.scale, box.size * model.scale)
+		bodies[id] = furniture
+		return
 	var body := StaticBody3D.new()
 	body.collision_layer = PICK_MASK | (1 if floor_item or s.solid or (opening=="window" and s.has("wall_id")) else 0)
 	body.collision_mask = 0

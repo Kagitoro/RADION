@@ -30,6 +30,14 @@ var knockdown_time := 0.0
 var base_rotations: Array[Quaternion] = []
 var base_positions: Array[Vector3] = []
 var base_scales: Array[Vector3] = []
+var face_mesh: MeshInstance3D
+var filter_on_lips := false
+var inhale_left := 0.0
+var exhale_left := 0.0
+var lip_seal := 0.0
+var face_clock := 0.0
+var blink_in := 2.8
+
 var player_body := false
 ## Skinned copies made by `make_first_person` (what the player sees of their own body).
 var first_person_parts: Array[MeshInstance3D] = []
@@ -84,11 +92,19 @@ func setup(model: Node3D, height: float, width: float, skin: Color, shirt: Color
 			part.set_surface_override_material(surface,material)
 	return true
 
-func setup_psx(assets: Dictionary, female: bool, index: int, height: float, width: float, skin: Color, shirt: Color, pants: Color, security: bool = false) -> bool:
+func setup_psx(assets: Dictionary, female: bool, index: int, height: float, width: float, skin: Color, shirt: Color, pants: Color, security: bool = false, protagonist: bool = false) -> bool:
 	var body_name := "woman_1" if female else "man_2"
 	if not assets.has(body_name):
 		return false
-	var body := assets[body_name].duplicate() as Node3D
+	var featured := protagonist or (female and index == 1 and not security)
+	var body: Node3D
+	if featured:
+		var path := "res://assets/dj_playtest/DJ_Game.glb" if protagonist else "res://assets/dj_playtest/Iris_Game.glb"
+		var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
+		body = packed.instantiate() as Node3D if packed else load_model(path)
+	if body == null:
+		featured = false
+		body = assets[body_name].duplicate() as Node3D
 	skeleton = body.find_children("*","Skeleton3D",true,false)[0] as Skeleton3D
 	animator = body.find_children("*","AnimationPlayer",true,false)[0] as AnimationPlayer
 	head_bone = skeleton.find_bone("Head")
@@ -102,8 +118,23 @@ func setup_psx(assets: Dictionary, female: bool, index: int, height: float, widt
 	body.rotation.y = PI
 	body.scale = Vector3(width,height,width*.96)
 	animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	for animation in [&"idle",&"walk"]:
+	for animation in [&"idle",&"walk",&"run"]:
 		animator.get_animation(animation).loop_mode = Animation.LOOP_LINEAR
+	if featured:
+		if protagonist:
+			mouth_offset = Vector3(-.025,.151,.157)
+		for part: MeshInstance3D in body.find_children("*","MeshInstance3D",true,false):
+			if female and not protagonist:
+				for surface in part.mesh.get_surface_count():
+					var source := part.get_active_material(surface) as StandardMaterial3D
+					if source and part.mesh.surface_get_format(surface) & Mesh.ARRAY_FORMAT_COLOR:
+						var colored := source.duplicate() as StandardMaterial3D
+						colored.vertex_color_use_as_albedo = true
+						part.set_surface_override_material(surface,colored)
+			if part.find_blend_shape_by_name("Blink") == 0 and part.find_blend_shape_by_name("Mouth") == 2:
+				face_mesh = part
+				break
+		return true
 	for part in body.find_children("*","MeshInstance3D",true,false):
 		paint_psx(part,skin)
 	var clothes := [
@@ -184,7 +215,7 @@ func pose(delta: float, walking: bool, speed: float, dance: bool, beat: float) -
 		skeleton.set_bone_pose_scale(bone,base_scales[bone])
 	var desired := &"Walk" if walking else &"Idle"
 	if psx:
-		desired = &"walk" if walking else &"idle"
+		desired = (&"run" if player_body and speed > 1.4 else &"walk") if walking else &"idle"
 	if action_time>0.0:
 		action_time = maxf(0.0,action_time-delta)
 		if action_time>0.0:
@@ -196,6 +227,26 @@ func pose(delta: float, walking: bool, speed: float, dance: bool, beat: float) -
 		clip = desired
 		animator.play(clip,.18,clampf(speed,.75,1.25) if walking else 1.0)
 	animator.advance(delta)
+	if face_mesh:
+		face_clock += delta
+		blink_in -= delta
+		if blink_in < -0.18:
+			blink_in = 3.3 + 1.1 * sin(face_clock * 1.7)
+		var blink := sin(PI * clampf(-blink_in / 0.18, 0.0, 1.0))
+		face_mesh.set_blend_shape_value(0, blink)
+		face_mesh.set_blend_shape_value(1, sin(face_clock * 0.84) * 0.7)
+		var speaking := desired == &"talk"
+		var lips := (0.5 + 0.5 * sin(face_clock * 15.0)) if speaking else (0.07 + 0.06 * sin(face_clock * 1.8))
+		inhale_left = maxf(0,inhale_left-delta)
+		exhale_left = maxf(0,exhale_left-delta)
+		var draw := sin(PI*inhale_left/.95)
+		var release := sin(PI*exhale_left/1.15)
+		var seal_target := maxf(.45 if filter_on_lips else 0.0, draw) * (1.0-release)
+		lip_seal = lerpf(lip_seal,seal_target,1.0-exp(-delta*14.0))
+		face_mesh.set_blend_shape_value(2,maxf(lips*(1.0-lip_seal),release*.83))
+		if face_mesh.mesh.get_blend_shape_count() >= 5:
+			face_mesh.set_blend_shape_value(3,lip_seal)
+			face_mesh.set_blend_shape_value(4,draw)
 	base_rotations.clear()
 	base_positions.clear()
 	base_scales.clear()
@@ -463,16 +514,20 @@ func make_first_person(visible_bones := PackedStringArray(), hidden_bones := Pac
 				visible_vertices[vertex] = int((weight <= .4 if visible_bones.is_empty() else weight > .22) and hidden_weight < .65)
 			var indices := PackedInt32Array()
 			for triangle in range(0,source.size(),3):
-				var keep := true
+				var corners := 0
 				for corner in range(3):
-					keep = keep and visible_vertices[source[triangle+corner]] != 0
-				if keep:
+					corners += visible_vertices[source[triangle+corner]]
+				if corners >= 2:
 					indices.append_array(source.slice(triangle,triangle+3))
 			if indices.is_empty():
 				continue
 			arrays[Mesh.ARRAY_INDEX] = indices
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-			mesh.surface_set_material(mesh.get_surface_count()-1,part.get_active_material(surface))
+			var lining := part.get_active_material(surface) as BaseMaterial3D
+			if lining:
+				lining = lining.duplicate()
+				lining.cull_mode = BaseMaterial3D.CULL_DISABLED
+			mesh.surface_set_material(mesh.get_surface_count()-1,lining if lining else part.get_active_material(surface))
 		if mesh.get_surface_count()==0:
 			continue
 		var visible_body := MeshInstance3D.new()

@@ -20,6 +20,7 @@ const DRIVER_EYES := [
 	Vector3(.37,1.23,-.29), Vector3(.38,1.40,-.36), Vector3(.37,1.10,-.78), Vector3(.365,.99,-.19),
 ]
 const RADII := [.316,.48,.32,.335,.355,.305,.334]
+var motor: AudioStreamPlayer3D
 var kind := 0
 var length_m := 0.0
 var wheel_meshes: Array[Node3D] = []
@@ -34,6 +35,17 @@ var model: Node3D
 
 func build(index: int, moving: bool) -> void:
 	kind = index
+	if moving:
+		motor = AudioStreamPlayer3D.new()
+		var recording := preload("res://assets/story/ambience/engine.mp3").duplicate() as AudioStreamMP3
+		recording.loop = true
+		motor.stream = recording
+		motor.max_distance = 32
+		motor.unit_size = 3
+		motor.volume_db = -12
+		motor.pitch_scale = .78 + .075 * kind
+		motor.autoplay = true
+		add_child(motor)
 	name = NAMES[kind]
 	var size: Vector3 = SIZES[kind]
 	length_m = size.z
@@ -100,7 +112,10 @@ func add_driver(index: int, assets: Dictionary) -> void:
 	cabin_light.omni_range = .88
 	add_child(cabin_light)
 
-func animate_wheels(step: float, steering: float) -> void:
+func animate_wheels(step: float, steering: float, speed: float) -> void:
+	if motor:
+		motor.pitch_scale = .68 + .045 * kind + minf(speed, 13.0) * .035
+		motor.volume_db = -16 + minf(speed, 9.0) * .65
 	wheel_angle = fposmod(wheel_angle+step/float(RADII[kind]),TAU)
 	for index in wheel_meshes.size():
 		wheel_meshes[index].rotation.x = wheel_angle * (1.0 if index%2==0 else -1.0)

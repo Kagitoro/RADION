@@ -119,6 +119,7 @@ func filter_items() -> void:
 		if game.data.rooms.has(str(item.get("zone",""))):
 			zone_name = "   ·   " + tr(str(game.data.rooms[item.zone].name))
 		asset_list.add_item(tr(str(item.label)) + zone_name)
+	menu.update_take_button()
 
 func toggle_inventory() -> void:
 	if menu.visible:
@@ -289,7 +290,7 @@ func refresh() -> void:
 		var seated: bool = is_instance_valid(game.night_world.delivery) and game.night_world.delivery.is_seated()
 		badge.text = tr("НОЧЬ / HOUSE PARTY")
 		badge.visible = not game.modal
-		hint.visible = not game.modal and not seated
+		hint.visible = not game.modal
 		var night = game.night_game
 		hint.text = night.control_hints() if is_instance_valid(night) and night.tip != null else tr("WASD идти · Tab меню · Esc пауза")
 		crosshair.visible = not game.modal and not game.player.collapsed and not seated

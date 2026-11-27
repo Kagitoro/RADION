@@ -104,7 +104,7 @@ func build(night_world: NightWorld) -> void:
 	driver.rotation.y = PI
 	driver.name_tag.hide()
 	passenger = GuestModel.new()
-	if passenger.setup_psx(world.home.party.psx_assets,false,2,1.0,1.0,Color("#c99570"),Color("#454b68"),Color("#303645")):
+	if passenger.setup_psx(world.home.party.psx_assets,false,2,1.0,1.0,Color("#c99570"),Color("#454b68"),Color("#303645"),false,true):
 		add_child(passenger)
 		passenger.position = Vector3(EYE.x,-.27,-.32)
 		passenger.rotation.y = PI

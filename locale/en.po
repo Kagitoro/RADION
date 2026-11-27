@@ -1549,8 +1549,8 @@ msgstr "Could not start connecting. Check the address."
 msgid "Подключаемся…"
 msgstr "Connecting…"
 
-msgid "Сервер недоступен. Проверь IP и UDP-порт %d."
-msgstr "Server unavailable. Check the IP and UDP port %d."
+msgid "Не удалось подключиться. В сессии может не быть свободных мест (лимит — %d игроков). Проверь IP и UDP-порт %d."
+msgstr "Could not connect. The session may be full (limit: %d players). Check the IP address and UDP port %d."
 
 msgid "Хост отключился."
 msgstr "The host disconnected."

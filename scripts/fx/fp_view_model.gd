@@ -153,8 +153,20 @@ static func baked_clip(clip_name: String) -> Animation:
 
 func play(clip: Animation, clip_name: String) -> void:
 	var baked := baked_clip(clip_name)
-	if baked!=null:
-		clip = baked
+	if baked != null:
+		if clip_name in ["light", "puff", "stub"]:
+			# Keep authored finger motion and synchronize wrist paths with the current lip socket.
+			var combined := baked.duplicate() as Animation
+			for track in clip.get_track_count():
+				var path := clip.track_get_path(track)
+				if str(path) in ["Sway/Right:position","Sway/Left:position","Sway/Right:rotation"]:
+					var old_track := combined.find_track(path, clip.track_get_type(track))
+					if old_track >= 0:
+						combined.remove_track(old_track)
+					clip.copy_track(track, combined)
+			clip = combined
+		else:
+			clip = baked
 	for hand in [right,left]:
 		hand.drive_bones = baked==null
 		hand.sync_bones()

@@ -316,7 +316,7 @@ func _process(delta: float) -> void:
 	update_hint()
 	if is_instance_valid(fridge):
 		fridge.highlight(fridge.aimed_bottle() if interact_hint.visible else null)
-	if interact_hint.visible:
+	if interact_hint.visible and not home.night_world.delivery.is_seated():
 		tip.show_tip(hint_name, interact_hint.text)
 	else:
 		tip.show_tip("", "")
@@ -324,6 +324,8 @@ func _process(delta: float) -> void:
 
 ## Bottom-left keys: always WASD / Tab / Esc, plus what the hands can do now.
 func control_hints() -> String:
+	if is_instance_valid(home.night_world.delivery) and home.night_world.delivery.is_seated():
+		return home.night_world.delivery.hint().replace(" · ", " ").replace("   ", " · ")
 	var keys := []
 	var consumables = home.party.consumables
 	if placement.active:
@@ -533,17 +535,16 @@ func interact() -> void:
 		if WalkSession.can_control_decks() and home.party.near_deck():
 			dj.open(true)
 		return
+	begin_guest_talk(person)
+
+func begin_guest_talk(person: Node3D) -> void:
 	if home.party.receiving_party_state():
 		say(person, person.introduction(), 4.0)
 		return
-	if is_instance_valid(person.partner):
-		person.partner.partner = null
-		person.partner.speech.hide()
-		person.partner = null
 	if not home.party.conversation.is_empty():
 		var pair: Dictionary = home.party.conversation
 		if pair.first==person or pair.second==person:
-			home.party.conversation.clear()
+			home.party.end_conversation()
 	person.follow(PackedVector3Array())
 	person.partner = home.player
 	person.dancing = false
@@ -688,8 +689,9 @@ func use_from_backpack(id: String) -> void:
 
 ## Tab closes the inventory panel (the GUI would otherwise eat Tab as focus-next).
 func _input(event: InputEvent) -> void:
-	if backpack_open() and event.is_action_pressed("inventory"):
-		close_backpack()
+	if backpack_open() and event.is_action("inventory"):
+		if event.is_action_pressed("inventory"):
+			close_backpack()
 		get_viewport().set_input_as_handled()
 
 func radial_content() -> Dictionary:

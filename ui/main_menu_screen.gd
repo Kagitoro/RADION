@@ -23,7 +23,7 @@ func _ready() -> void:
 	%Version.text = game_name if version.is_empty() else "v%s · %s" % [version,game_name]
 	continue_button.pressed.connect(continue_pressed.emit)
 	var walk_button := Button.new()
-	walk_button.text = tr("Совместная прогулка")
+	walk_button.text = "Совместная прогулка"
 	walk_button.custom_minimum_size = continue_button.custom_minimum_size
 	%Column.add_child(walk_button)
 	%Column.move_child(walk_button, continue_button.get_index() + 1)
@@ -60,7 +60,7 @@ func show_settings(open: bool) -> void:
 	if open:
 		settings.sync()
 		MenuFx.pop_in(%SettingsPanel)
-		(settings.sliders["music"] as Control).grab_focus.call_deferred()
+		(settings.sliders["master"] as Control).grab_focus.call_deferred()
 	else:
 		%SettingsButton.grab_focus.call_deferred()
 

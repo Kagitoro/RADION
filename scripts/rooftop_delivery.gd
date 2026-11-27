@@ -100,7 +100,7 @@ func build(city: NightWorld) -> void:
 	loop.loop = true
 	engine.stream = loop
 	engine.max_distance = 22.0
-	engine.volume_db = -25.0
+	engine.volume_db = -10.0
 	engine.position = Vector3(0,.84,1.54)
 	truck.add_child(engine)
 	truck.add_child(headlamps)

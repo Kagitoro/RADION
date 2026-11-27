@@ -359,5 +359,5 @@ func step_traffic(delta: float, observer: Vector3, cinematic := false) -> void:
 		var local_eye: Vector3 = car.transform.affine_inverse()*observer
 		var camera_clear: bool = absf(local_eye.x)>1.55 or absf(local_eye.z)>car.length_m*.5+.35 or local_eye.y>3.25
 		car.visible = not cinematic or camera_clear
-		car.animate_wheels(step,steering)
+		car.animate_wheels(step,steering,route.speed)
 		car.animate_driver(delta,steering,car.visible and car.position.distance_squared_to(observer)<28.0*28.0)

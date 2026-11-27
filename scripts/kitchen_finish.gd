@@ -8,7 +8,6 @@ const CHAIR := preload("res://assets/kitchen/dining_chair_02/dining_chair_02_1k.
 const STOVE := preload("res://assets/kitchen/gefest_stove.glb")
 
 static func apply(home: Home) -> void:
-	fit_dining_set(home)
 	var stove: Node3D = home.nodes.get(STOVE_ID)
 	if stove != null:
 		hide_meshes(stove)
@@ -49,15 +48,30 @@ static func fit_dining_set(home: Home) -> void:
 	var chairs: Node3D = home.nodes.get("base-49")
 	if chairs != null:
 		hide_meshes(chairs)
+		var bounds: Array[AABB] = []
 		for offset in [-.54, .54]:
-			place_model(chairs, CHAIR, Vector3(.47, .91, .46), Vector3(offset, 0, 0), PI)
+			var size := Vector3(.47, .91, .46)
+			var position := Vector3(offset, 0, 0)
+			place_model(chairs, CHAIR, size, position, PI)
+			bounds.append(AABB(position - Vector3(size.x, 0, size.z) / 2, size))
+		set_chair_collision(home, "base-49", bounds)
 	for index in range(59, 71):
-		var root: Node3D = home.nodes.get("base-%d" % index)
+		var id := "base-%d" % index
+		var root: Node3D = home.nodes.get(id)
 		if root == null:
 			continue
 		hide_meshes(root)
+		var bounds: Array[AABB] = []
 		if index in [59, 65]:
-			place_model(root, CHAIR, Vector3(.42, .91, .49), Vector3(0, -.4475, 0))
+			var size := Vector3(.42, .91, .49)
+			var position := Vector3(0, -.4475, 0)
+			place_model(root, CHAIR, size, position)
+			bounds.append(AABB(position - Vector3(size.x, 0, size.z) / 2, size))
+		set_chair_collision(home, id, bounds)
+
+static func set_chair_collision(home: Home, id: String, bounds: Array[AABB]) -> void:
+	home.nodes[id].set_meta("furniture_collision", bounds)
+	home.rebuild_body(id)
 
 static func hide_meshes(root: Node3D) -> void:
 	for part: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):

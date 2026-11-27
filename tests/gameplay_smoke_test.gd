@@ -238,6 +238,15 @@ func check_house_party() -> void:
 	party.invite_to_dance(guest)
 	party.invite_to_dance(second)
 	expect(not guest.route.is_empty() and not second.route.is_empty() and guest.route[-1].distance_to(second.route[-1])>=PartyNavigation.DANCE_SPACING, "Вечеринка: гости бронируют одно место для танца")
+	guest.partner = second
+	second.partner = guest
+	party.conversation = {"first": guest, "second": second}
+	guest.speech.show()
+	home.night_game.begin_guest_talk(guest)
+	expect(party.conversation.is_empty() and not guest.speech.visible and not second.speech.visible
+			and second.partner == null and guest.partner == home.player and home.night_game.talk_actions.visible,
+			"Вечеринка: разговор с игроком не завершил реплику и разговор двух гостей")
+	home.night_game.close_talk(false)
 	await check_fight(guest,second)
 	party.stop()
 	expect(not party.active and is_instance_valid(guest) and party.guests.has(guest), "Вечеринка: гость пропал в момент остановки")

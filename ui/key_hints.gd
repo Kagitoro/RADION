@@ -18,6 +18,7 @@ func _ready() -> void:
 
 func rebuild() -> void:
 	for child in get_children():
+		remove_child(child)
 		child.queue_free()
 	var first := true
 	for part in text.split(" · ",false):

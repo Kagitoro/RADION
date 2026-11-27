@@ -100,8 +100,9 @@ func night_lighting() -> void:
 		var env := (node as WorldEnvironment).environment
 		env.ambient_light_color = Color("#9daed0")
 		env.ambient_light_energy = .24
-		var material := ShaderMaterial.new()
-		material.shader = preload("res://assets/city/night_sky.gdshader")
+		var material := PanoramaSkyMaterial.new()
+		material.panorama = preload("res://assets/city/qwantani_moonrise_puresky_2k.hdr")
+		material.filter = true
 		var sky := Sky.new()
 		sky.sky_material = material
 		env.sky = sky

@@ -300,7 +300,7 @@ func stop() -> void:
 	for guest in guests:
 		guest.partner = null
 		guest.speech.hide()
-	conversation.clear()
+	end_conversation()
 
 func start(start_music := true) -> void:
 	starting = false
@@ -527,13 +527,7 @@ func update_conversation(delta: float) -> void:
 		var second = conversation.second
 		conversation.time -= delta
 		if not is_instance_valid(first) or not is_instance_valid(second) or first.leaving or second.leaving or (conversation.time<=0 and conversation.line>=2):
-			for guest in [first,second]:
-				if is_instance_valid(guest):
-					guest.partner = null
-					guest.speech.hide()
-					guest.rest = 0
-			conversation.clear()
-			conversation_wait = 3.0
+			end_conversation()
 		elif conversation.time<=0:
 			conversation.line += 1
 			show_dialogue()
@@ -561,6 +555,17 @@ func update_conversation(delta: float) -> void:
 			conversation = {"first":first,"second":second,"line":0,"time":0.0,"lines":EXCHANGES[rng.randi_range(0,EXCHANGES.size()-1)]}
 			show_dialogue()
 			return
+
+func end_conversation() -> void:
+	if conversation.is_empty():
+		return
+	for guest in [conversation.first, conversation.second]:
+		if is_instance_valid(guest):
+			guest.partner = null
+			guest.speech.hide()
+			guest.rest = 0
+	conversation.clear()
+	conversation_wait = 3.0
 
 func show_dialogue() -> void:
 	var speaker = conversation.first if conversation.line%2==0 else conversation.second

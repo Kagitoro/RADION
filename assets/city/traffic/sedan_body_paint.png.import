@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://1simmy6boc4q"
-path="res://.godot/imported/sedan_body_paint.png-9dfada82e8d94c003454e1b97fc625bb.ctex"
+path.s3tc="res://.godot/imported/sedan_body_paint.png-9dfada82e8d94c003454e1b97fc625bb.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f86eecaedceb17735367cc3dc79c6b32"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/city/traffic/sedan_body_paint.png"
-dest_files=["res://.godot/imported/sedan_body_paint.png-9dfada82e8d94c003454e1b97fc625bb.ctex"]
+dest_files=["res://.godot/imported/sedan_body_paint.png-9dfada82e8d94c003454e1b97fc625bb.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

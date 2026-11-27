@@ -16,11 +16,16 @@ signal mouse_sensitivity_changed(value: float)
 signal language_changed(code: String)
 signal graphics_changed(level: int)
 
-## Key, action shown in the controls cheat sheet.
+## Input Map actions and captions shown in the controls cheat sheet.
 const CONTROLS := [
-	["J","Вечеринка"],["E","Ноутбук / разговор"],["C","Контроллер"],["1–3","Треки"],
-	["M","Сведение"],["Tab","Инвентарь"],["B","Пиво"],["N","Сигарета"],
-	["K","Потушить"],["R","Энергетик"],["F","Фонарь"],["V","Тошнит"],
+	[["interact"],"Ноутбук / разговор"],
+	[["open_mixer"],"Контроллер"],
+	[["track_1","track_2","track_3"],"Треки"],
+	[["beat_mix"],"Сведение"],
+	[["inventory"],"Инвентарь"],
+	[["extinguish"],"Потушить"],
+	[["flashlight"],"Фонарь"],
+	[["vomit"],"Тошнит"],
 ]
 
 @onready var settings: SettingsBox = $Window/Content/Body/Side/Settings
@@ -43,7 +48,17 @@ func _ready() -> void:
 	settings.graphics_changed.connect(graphics_changed.emit)
 	var grid: GridContainer = %Controls
 	for entry in CONTROLS:
-		grid.add_child(UIKit.keycap(str(entry[0])))
+		var keys := PackedStringArray()
+		for action in entry[0]:
+			for event in InputMap.action_get_events(action):
+				if event is InputEventKey:
+					keys.append(OS.get_keycode_string(event.physical_keycode if event.physical_keycode != 0 else event.keycode))
+					break
+		if keys.is_empty():
+			continue
+		var cap := UIKit.keycap("/".join(keys))
+		cap.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		grid.add_child(cap)
 		var caption := UIKit.label(str(entry[1]),13)
 		caption.add_theme_color_override("font_color",UIKit.MUTED)
 		grid.add_child(caption)

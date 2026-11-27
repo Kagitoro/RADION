@@ -783,7 +783,8 @@ func update_first_exit(delta: float) -> void:
 			door_sound.play()
 		else:
 			exit_steps.global_position = camera.global_position-Vector3.UP*1.55
-			exit_steps.stream = home.player.steps["wood"][exit_sound_step%3]
+			var wood_steps: Array = Player.STEP_SOUNDS["wood"]
+			exit_steps.stream = wood_steps[exit_sound_step % wood_steps.size()]
 			exit_steps.play()
 		exit_sound_step += 1
 

@@ -23,4 +23,9 @@ func _ready() -> void:
 			take_requested.emit(choice[0])
 	)
 	asset_list.item_activated.connect(take_requested.emit)
+	asset_list.item_selected.connect(func(_index: int): update_take_button())
 	search.text_changed.connect(search_changed.emit)
+	update_take_button()
+
+func update_take_button() -> void:
+	%TakeButton.disabled = asset_list.get_selected_items().is_empty()

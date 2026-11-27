@@ -88,9 +88,30 @@ func run(errors: Array[String]) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(smoke_path))
 	if not home.storage.restore_project(JSON.parse_string(home.storage.snapshot())):
 		errors.append("Снимок проекта не читается")
+	check_dining_chairs(errors)
 	await check_floor_plan(errors)
 	check_inventory(errors)
 	check_input_actions(errors)
+
+func check_dining_chairs(errors: Array[String]) -> void:
+	var pair: StaticBody3D = home.bodies.get("base-49")
+	if pair == null or pair.get_child_count() != 2:
+		errors.append("Кухня: у пары стульев нет отдельных коллизий")
+	else:
+		var left := pair.get_child(0) as CollisionShape3D
+		var right := pair.get_child(1) as CollisionShape3D
+		var left_box := left.shape as BoxShape3D
+		var right_box := right.shape as BoxShape3D
+		if left.position.x + left_box.size.x * .5 >= right.position.x - right_box.size.x * .5:
+			errors.append("Кухня: коллизии соседних стульев перекрывают промежуток")
+	for id in ["base-59", "base-65"]:
+		var chair: StaticBody3D = home.bodies.get(id)
+		if chair == null or (chair.collision_layer & 1) == 0:
+			errors.append("Кухня: игрок проходит сквозь стул " + id)
+	for index in [60, 61, 62, 63, 64, 66, 67, 68, 69, 70]:
+		if home.bodies.has("base-%d" % index):
+			errors.append("Кухня: скрытая деталь перехватывает выбор")
+			break
 
 ## Lamps come from assets/house_lights.tscn, where they are placed by hand, and
 ## the ones tied to a fixture ride on it.

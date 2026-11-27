@@ -112,6 +112,7 @@ func begin(beer_pose: bool, both_hands := false) -> FPViewModel:
 	hand_prop = rig.right
 	var actor := player()
 	actor.action_beer = beer_pose
+	actor.smoking_motion = false
 	# The body's own arm would double the viewmodel hand, so only that arm is hidden;
 	# the rest of the body stays in view (and the mirror still sees everything).
 	actor.camera.set_cull_mask_value(Player.RIGHT_ARM_LAYER,false)
@@ -181,6 +182,9 @@ func sync_mirror() -> void:
 		var original: Node3D = pair[1]
 		copy.visible = original.is_visible_in_tree()
 		copy.global_transform = Transform3D(original.global_basis,actor.view_to_body(original.global_position))
+		if original.get_parent() == view().right_pivot and is_instance_valid(actor.reflected_hand) and actor.reflected_hand.visible:
+			var wrist := Transform3D(actor.reflected_grip_basis,actor.action_grip.global_position)
+			copy.global_transform = wrist * view().right.global_transform.affine_inverse() * original.global_transform
 		for path in pair[2]:
 			var target := NodePath(path)
 			var from := original.get_node_or_null(NodePath(target.get_concatenated_names()))
@@ -482,7 +486,8 @@ const CIG_HAND_TURN := Vector3(0,-PI*.5,0)
 ## Hand turned so the palm faces the lips and the fingers point up-left.
 const HAND_AT_LIPS := Vector3(.1,PI*.5,-.45)
 ## Cigarette resting on the lips, relative to the mouth anchor.
-const LIPS_TURN := Vector3(-.24,-.14,0)
+const LIPS_TURN := Vector3(.08,-.24,0)
+const LIP_VIEW_OFFSET := Vector3(.016,-.015,.032)
 const FILTER_SEAT := Vector3(0,0,.009)
 
 ## Euler rotation for a (right) hand whose fingers point along `fingers` with
@@ -493,9 +498,10 @@ static func hand_turn(fingers: Vector3, back: Vector3) -> Vector3:
 	return Basis(x,z.cross(x),z).get_euler()
 
 func cigarette_pivot_at_lips() -> Vector3:
-	return at_mouth(CIG_IN_HAND,HAND_AT_LIPS)
+	return at_mouth(CIG_IN_HAND,HAND_AT_LIPS,LIP_VIEW_OFFSET+Basis.from_euler(LIPS_TURN)*FILTER_SEAT)
 
 func setup_cigarette_hand(rig: FPViewModel) -> void:
+	player().smoking_motion = true
 	rig.hold(rig.right,Vector3.ZERO,Vector3.ZERO,Vector3(.4,.2,.0),"pinch")
 	rig.right_pivot.visible = true
 
@@ -517,7 +523,7 @@ func light_cigarette() -> void:
 	mirror_copy(FPProps.lighter(false),lighter,["Flame:visible"],false)
 	var lips := cigarette_pivot_at_lips()
 	# Tip of the cigarette once it rests on the lips (Sway space); the flame licks it.
-	var tip := rig.mouth.position+Basis.from_euler(LIPS_TURN)*(FILTER_SEAT+Vector3(0,0,-.086))
+	var tip := rig.mouth.position+LIP_VIEW_OFFSET+Basis.from_euler(LIPS_TURN)*(FILTER_SEAT+Vector3(0,0,-.086))
 	var flame_tip := Vector3(-.004,.101-.03+.006,0)
 	var lighter_at := tip-flame_tip
 	var cup := tip+Vector3(.075,-.035,.06)
@@ -525,11 +531,11 @@ func light_cigarette() -> void:
 	var clip := Animation.new()
 	clip.length = 4.2
 	FPViewModel.track(clip,"Sway/Right:position",[
-		[0.0,Vector3(.2,-.44,-.2)],[.34,lips+Vector3(.04,-.07,-.04)],[.5,lips+Vector3(-.002,.003,.0)],[.55,lips],[.62,lips+Vector3(0,0,.004)],
+		[0.0,Vector3(.16,-.14,-.34)],[.18,Vector3(.14,-.12,-.32)],[.34,lips+Vector3(.04,-.045,-.08)],[.5,lips+Vector3(-.002,.003,.0)],[.55,lips],[.62,lips+Vector3(0,0,.004)],
 		[.95,cup],[1.6,cup+Vector3(-.004,.003,0)],[2.4,cup+Vector3(-.003,.002,0)],[2.62,cup+Vector3(.03,-.05,.0)],[2.95,Vector3(.3,-.5,-.26)],
 	])
 	FPViewModel.track(clip,"Sway/Right:rotation",[
-		[0.0,Vector3(.4,.6,.2)],[.3,HAND_AT_LIPS+Vector3(-.25,0,0)],[.5,HAND_AT_LIPS+Vector3(.03,0,0)],[.55,HAND_AT_LIPS],
+		[0.0,Vector3(.25,-.30,.20)],[.26,Vector3(.18,-.22,.16)],[.39,HAND_AT_LIPS+Vector3(-.25,-.3,0)],[.5,HAND_AT_LIPS+Vector3(.03,0,0)],[.55,HAND_AT_LIPS],
 		[.95,cup_turn],[2.4,cup_turn],[2.62,cup_turn+Vector3(.2,0,.15)],[2.95,Vector3(.5,.6,.4)],
 	])
 	FPViewModel.calls(clip,"Sway/Right/RightHand","blend_pose",[[.6,["pinch>can"]],[2.45,["can>relaxed"]]])
@@ -591,7 +597,7 @@ func puff() -> void:
 		[2.45,lips+Vector3(.01,-.02,-.02)],[2.62,lips],[3.2,Vector3(.28,-.48,-.25)],
 	])
 	FPViewModel.track(clip,"Sway/Right:rotation",[
-		[0.0,Vector3(.4,.6,.2)],[.3,HAND_AT_LIPS+Vector3(-.25,0,0)],[.46,HAND_AT_LIPS+Vector3(.03,0,0)],[.5,HAND_AT_LIPS],[1.3,HAND_AT_LIPS],
+		[0.0,Vector3(.25,-.30,.20)],[.26,Vector3(.18,-.22,.16)],[.39,HAND_AT_LIPS+Vector3(-.25,-.3,0)],[.46,HAND_AT_LIPS+Vector3(.03,0,0)],[.5,HAND_AT_LIPS],[1.3,HAND_AT_LIPS],
 		[1.5,away_turn+Vector3(.15,0,.1)],[1.65,away_turn+Vector3(-.03,0,-.02)],[1.8,away_turn],[1.92,away_turn+Vector3(0,0,.06)],
 		[1.97,away_turn+Vector3(0,0,-.3)],[2.08,away_turn+Vector3(0,0,.05)],[2.18,away_turn],
 		[2.45,HAND_AT_LIPS+Vector3(-.12,0,0)],[2.62,HAND_AT_LIPS],[3.2,Vector3(.5,.6,.4)],
@@ -625,7 +631,7 @@ func stub_out() -> void:
 		[1.06,wind+Vector3(.05,.03,-.12)],[1.22,wind+Vector3(.045,.015,-.1)],[2.0,Vector3(.3,-.5,-.28)],
 	])
 	FPViewModel.track(clip,"Sway/Right:rotation",[
-		[0.0,Vector3(.4,.6,.2)],[.3,HAND_AT_LIPS+Vector3(-.25,0,0)],[.48,HAND_AT_LIPS],
+		[0.0,Vector3(.25,-.30,.20)],[.26,Vector3(.18,-.22,.16)],[.39,HAND_AT_LIPS+Vector3(-.25,-.3,0)],[.48,HAND_AT_LIPS],
 		[.7,Vector3(.5,1.25,.7)],[.86,Vector3(.65,1.35,.8)],[.96,Vector3(-.15,1.0,.2)],
 		[1.06,Vector3(-.35,.9,.05)],[1.22,Vector3(-.25,.95,.12)],[2.0,Vector3(.5,.6,.4)],
 	])
@@ -641,10 +647,12 @@ func place_on_lips() -> void:
 	if not is_instance_valid(held_item):
 		return
 	var rig := view()
+	if is_instance_valid(player().dj_rig):
+		player().dj_rig.filter_on_lips = true
 	lip_view = held_item
 	held_item = null
 	lip_view.reparent(rig.mouth,false)
-	lip_view.position = Basis.from_euler(LIPS_TURN)*FILTER_SEAT
+	lip_view.position = LIP_VIEW_OFFSET + Basis.from_euler(LIPS_TURN)*FILTER_SEAT
 	lip_view.rotation = LIPS_TURN
 	# The mirror copy moves to the mouth too.
 	var actor := player()
@@ -659,7 +667,7 @@ func place_on_lips() -> void:
 	if lip_cigarette.get_parent()!=actor.mouth_anchor():
 		lip_cigarette.reparent(actor.mouth_anchor(),false)
 	lip_cigarette.position = FILTER_SEAT if is_instance_valid(actor.dj_rig) else Vector3(.014,-.064,-.100)
-	lip_cigarette.rotation = Vector3.ZERO
+	lip_cigarette.rotation = LIPS_TURN
 	ember_timer = 0.0
 
 func take_from_lips() -> void:
@@ -667,6 +675,8 @@ func take_from_lips() -> void:
 		return
 	var rig := view()
 	held_item = lip_view
+	if is_instance_valid(player().dj_rig):
+		player().dj_rig.filter_on_lips = false
 	lip_view = null
 	held_item.reparent(rig.right_pivot,false)
 	held_item.position = CIG_IN_HAND
@@ -704,6 +714,8 @@ func flame(on: bool) -> void:
 		flame_flicker.tween_property(light,"light_energy",party.rng.randf_range(.07,.12),.06)
 
 func inhale() -> void:
+	if is_instance_valid(player().dj_rig):
+		player().dj_rig.inhale_left = .95
 	sound("inhale",-9)
 	var item := held_item if is_instance_valid(held_item) else lip_view
 	if not is_instance_valid(item):
@@ -716,6 +728,8 @@ func inhale() -> void:
 	burn.tween_property(self,"cigarette_burn",minf(1.0,cigarette_burn+.13),.8)
 
 func exhale() -> void:
+	if is_instance_valid(player().dj_rig):
+		player().dj_rig.exhale_left = 1.15
 	sound("exhale",-11)
 	var camera := player().camera
 	var mouth := camera.global_transform*Vector3(0,-.07,-.16)
@@ -780,6 +794,8 @@ func drop_cigarette() -> void:
 		return
 	# It falls from the lips to the floor like a flicked butt.
 	held_item = lip_view
+	if is_instance_valid(player().dj_rig):
+		player().dj_rig.filter_on_lips = false
 	lip_view = null
 	throw_cigarette()
 
@@ -796,6 +812,8 @@ func clear_lip_state() -> void:
 	if is_instance_valid(ember_light):
 		ember_light.queue_free()
 	ember_light = null
+	if is_instance_valid(player().dj_rig):
+		player().dj_rig.filter_on_lips = false
 	lip_view = null
 	lip_cigarette = null
 	reflected = null
