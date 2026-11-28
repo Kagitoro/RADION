@@ -1,6 +1,7 @@
 class_name NightWorld
 extends Node3D
 
+const DAY_LENGTH := 20.0 * 60.0
 
 var home: Home
 var initialized := false
@@ -17,6 +18,11 @@ var retail: Array[Node3D] = []
 var subway: SubwayStation
 var district: NightDistrict
 var delivery: Node3D
+var day_elapsed := 0.0
+var daylight := 0.0
+var cycle_environment: Environment
+var cycle_sky: ShaderMaterial
+var cycle_lights: Array[DirectionalLight3D] = []
 
 func _init(game_home: Home) -> void:
 	home = game_home
@@ -26,7 +32,7 @@ func setup() -> void:
 	install_floor()
 	refresh()
 	clear_street_trees()
-	night_lighting()
+	setup_day_cycle()
 	build_street()
 	build_lounge()
 	build_club_access()
@@ -95,22 +101,45 @@ func clear_street_trees() -> void:
 				transform.origin.x -= 82
 				instances.set_instance_transform(index,transform)
 
-func night_lighting() -> void:
-	for node in home.find_children("*","WorldEnvironment",true,false):
-		var env := (node as WorldEnvironment).environment
-		env.ambient_light_color = Color("#9daed0")
-		env.ambient_light_energy = .24
-		var material := PanoramaSkyMaterial.new()
-		material.panorama = preload("res://assets/city/qwantani_moonrise_puresky_2k.hdr")
-		material.filter = true
-		var sky := Sky.new()
-		sky.sky_material = material
-		env.sky = sky
-	for light in home.find_children("*","DirectionalLight3D",true,false):
-		light.light_energy = .055
-		light.light_color = Color("#a6bded")
+func setup_day_cycle() -> void:
+	var worlds := home.find_children("*", "WorldEnvironment", true, false)
+	if worlds.is_empty():
+		return
+	cycle_environment = (worlds[0] as WorldEnvironment).environment
+	cycle_sky = ShaderMaterial.new()
+	cycle_sky.shader = preload("res://assets/city/night_sky.gdshader")
+	var sky := Sky.new()
+	sky.process_mode = Sky.PROCESS_MODE_REALTIME
+	sky.sky_material = cycle_sky
+	cycle_environment.sky = sky
+	cycle_environment.background_mode = Environment.BG_SKY
+	cycle_environment.background_energy_multiplier = 1.0
+	for light in home.find_children("*", "DirectionalLight3D", true, false):
+		cycle_lights.append(light as DirectionalLight3D)
+	apply_daylight(0.0)
 	for light in home.scene_lighting.get_children():
 		light.light_energy *= .78
+
+func _process(delta: float) -> void:
+	if not initialized or cycle_environment == null or home.modal:
+		return
+	day_elapsed = fposmod(day_elapsed + delta, DAY_LENGTH)
+	var phase := day_elapsed / DAY_LENGTH
+	var dawn := smoothstep(.225, .275, phase)
+	var dusk := smoothstep(.725, .775, phase)
+	# Updating the sky shader also refreshes the sky radiance map.
+	var daylight_now := snappedf(dawn * (1.0 - dusk), .005)
+	if not is_equal_approx(daylight_now, daylight):
+		apply_daylight(daylight_now)
+
+func apply_daylight(amount: float) -> void:
+	daylight = amount
+	cycle_sky.set_shader_parameter("daylight", amount)
+	cycle_environment.ambient_light_color = Color("#9daed0").lerp(Color("#e6e6da"), amount)
+	cycle_environment.ambient_light_energy = lerpf(.24, .61, amount)
+	for light in cycle_lights:
+		light.light_energy = lerpf(.055, .39, amount)
+		light.light_color = Color("#a6bded").lerp(Color("#fff0d8"), amount)
 
 func build_street() -> void:
 	box(street,Vector3(-10,-.026,0),Vector3(7,.05,16),Color("#191c24"))

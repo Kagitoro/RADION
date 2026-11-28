@@ -14,12 +14,13 @@
 | SHOPS | [Shops & Economy](modules/SHOPS.md) | Магазины, деньги, запасы и покупки. |
 | MULTIPLAYER | [Multiplayer](modules/MULTIPLAYER.md) | Сессия ENet, права и репликация мира. |
 | MODELS | [Models & Animations](modules/MODELS.md) | Импорт, риги, позы тела и FP-анимации. |
-| UI | [UI & Phone](modules/UI.md) | HUD, меню, инвентарь, телефон и локализация. |
+| UI | [UI](modules/UI.md) | HUD, меню, инвентарь и локализация. |
+| PHONE | [Phone System](modules/PHONE.md) | Игровой телефон, его приложения, модель и экран в интро. |
 | STORY | [Story & Quests](modules/STORY.md) | Вступление, сообщения и первое клубное выступление. |
 | GRAPHICS | [Graphics & Optimization](modules/GRAPHICS.md) | Общий визуальный стиль, свет, зеркало и стоимость кадра. |
 | TESTING | [Testing & Bugs](modules/TESTING.md) | Общие проверки, воспроизведение регрессий и доказательства. |
 
-Общие файлы: Home соединяет большинство модулей; NightGame — PLAYER/UI/DJ/CLUB/STORY/SHOPS; GuestModel — MODELS/PLAYER/NPC/TRANSPORT; WalkGameState — MULTIPLAYER/DJ/NPC/WORLD. Перед правкой такого файла назовите затронутые модули.
+Общие файлы: Home соединяет большинство модулей; NightGame — PLAYER/UI/PHONE/DJ/CLUB/STORY/SHOPS; GuestModel — MODELS/PLAYER/NPC/TRANSPORT; WalkGameState — MULTIPLAYER/DJ/NPC/WORLD. Перед правкой такого файла назовите затронутые модули.
 
 Чаты Codex — рабочие обсуждения, не отдельные копии проекта. Канонический контекст хранится в этих файлах; ответственность чата не означает автоматическое владение всеми файлами модуля.
 

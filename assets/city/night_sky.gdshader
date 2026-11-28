@@ -1,30 +1,20 @@
 shader_type sky;
 
-float hash21(vec2 p) {
-	return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);
-}
+uniform float daylight : hint_range(0.0, 1.0) = 0.0;
 
-float noise(vec2 p) {
-	vec2 cell = floor(p);
-	vec2 f = fract(p);
-	f = f*f*(3.0-2.0*f);
-	return mix(mix(hash21(cell),hash21(cell+vec2(1,0)),f.x),
-		mix(hash21(cell+vec2(0,1)),hash21(cell+vec2(1,1)),f.x),f.y);
+float star_random(vec2 cell) {
+	return fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
 }
 
 void sky() {
-	float height = max(EYEDIR.y,0.0);
-	vec3 horizon = vec3(.17,.115,.25);
-	vec3 zenith = vec3(.012,.025,.085);
-	vec3 color = mix(horizon,zenith,smoothstep(0.0,.73,height));
-	vec2 cloud_uv = EYEDIR.xz/max(.13,height)*2.2;
-	float clouds = noise(cloud_uv)*.66+noise(cloud_uv*2.6)*.24+noise(cloud_uv*6.0)*.10;
-	color += vec3(.115,.095,.17)*smoothstep(.49,.71,clouds)*smoothstep(.045,.24,height);
-	vec2 stars = SKY_COORDS*vec2(460.0,230.0);
-	float star = (1.0-smoothstep(.035,.15,length(fract(stars)-.5)))*step(.986,hash21(floor(stars)));
-	color += vec3(.65,.76,1.0)*star*smoothstep(.06,.40,height)*(1.0-smoothstep(.48,.73,clouds));
-	float moon = distance(EYEDIR,normalize(vec3(-.79,.46,.36)));
-	color += vec3(.19,.23,.38)*exp(-moon*19.0);
-	color += vec3(.95,.94,1.0)*(1.0-smoothstep(.024,.026,moon));
-	COLOR = mix(vec3(.032,.025,.059),color,smoothstep(-.14,.015,EYEDIR.y));
+	float height = max(EYEDIR.y, 0.0);
+	vec3 sky_color = mix(vec3(0.008, 0.013, 0.025), vec3(0.002, 0.004, 0.012), sqrt(height));
+	vec2 grid = SKY_COORDS * vec2(420.0, 210.0);
+	vec2 cell = floor(grid);
+	vec2 center = vec2(star_random(cell + 17.0), star_random(cell + 43.0)) * 0.6 + 0.2;
+	float distance_to_star = length(fract(grid) - center);
+	float stars = (1.0 - smoothstep(0.04, 0.16, distance_to_star)) * step(0.985, star_random(cell));
+	vec3 night_color = sky_color + vec3(0.33, 0.40, 0.54) * stars * smoothstep(0.03, 0.3, height);
+	vec3 day_color = mix(vec3(0.60, 0.75, 0.86), vec3(0.15, 0.38, 0.68), sqrt(height));
+	COLOR = mix(night_color, day_color, daylight);
 }
