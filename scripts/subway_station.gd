@@ -31,6 +31,8 @@ const TRAIN_DEPART_END := 28.0
 const TRAIN_START_X := -74.0
 const TRAIN_STOP_X := -46.9
 const TRAIN_END_X := -18.0
+# Includes both cars at the ends of the existing animation.
+const TRAIN_CORRIDOR := Rect2(TRAIN_START_X - 10.4, 16.1, TRAIN_END_X - TRAIN_START_X + 20.8, 2.9)
 
 var world: NightWorld
 var home: Home

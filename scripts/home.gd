@@ -132,6 +132,7 @@ func _ready() -> void:
 	VisualQuality.plaster(scene_finish.paint)
 	VisualQuality.apply(self)
 	preload("res://scripts/editable_world.gd").apply(self)
+	night_world.start_district_persistence()
 	if game_mode:
 		HouseOcclusion.build(self)
 	if not SavePaths.is_test_run():
@@ -165,6 +166,7 @@ func _notification(what: int) -> void:
 
 ## Stops every audio player before quitting so no MP3 playback leaks at exit.
 func quit_game(code: int = 0) -> void:
+	night_world.checkpoint_districts()
 	for player_node in get_tree().root.find_children("*", "", true, false):
 		if player_node is AudioStreamPlayer or player_node is AudioStreamPlayer3D:
 			player_node.stop()

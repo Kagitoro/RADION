@@ -39,6 +39,10 @@ func repair_seams(remember: bool = true) -> int:
 		if remember:
 			GameEvents.notify(tr("Узких щелей для заделки не найдено."))
 		return 0
+	if not remember:
+		for piece in pieces:
+			var position := Vector3(float(piece.x), float(piece.y), float(piece.z))
+			piece.world_id = "seam-%s-%s" % [piece.template, position.snapped(Vector3.ONE * .001)]
 	if not home.construction.commit({"pieces":pieces},false,remember):
 		return 0
 	if remember:
@@ -122,7 +126,7 @@ func restore_project(project) -> bool:
 			home.add_child(model)
 			home.nodes[id] = model
 			home.records[id] = row
-		for key in ["x","y","z","w","h","d","r","label","deleted","room_owner","wall_id","wall_offset","sill","opening_kind","managed_wall","studio_refit"]:
+		for key in ["x","y","z","w","h","d","r","label","deleted","room_owner","wall_id","wall_offset","sill","opening_kind","managed_wall","studio_refit","world_id"]:
 			if item.has(key):
 				row[key] = item[key]
 		if home.rooms.built_room(item):
@@ -174,7 +178,9 @@ func repair_hallway() -> void:
 		var patch := home.construction.wall_piece(Vector2(span.x,float(south.z)),Vector2(span.y,float(south.z)),float(south.y))
 		patch.label = "Стена прихожей"
 		patch.room_owner = "hall"
+		patch.world_id = "hall-repair-east" if span.x == doorway.y else "hall-repair-west"
 		if span.x==doorway.x:
+			patch.world_id = "hall-repair-lintel"
 			patch.y = float(south.y)+2.10
 			patch.h = .60
 		patches.append(patch)

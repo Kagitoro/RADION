@@ -135,13 +135,13 @@ func build_shell() -> void:
 	var wall := Color("#252332")
 	var facade := Color("#333443")
 	world.box(self,Vector3(0,-.12,-.7),Vector3(FLOOR_WIDTH,.24,11.8),Color("#242433"),true)
-	world.box(self,Vector3(0,4.54,-.7),Vector3(FLOOR_WIDTH+.20,.25,11.95),wall,true)
+	shell_panel(Vector3(0,4.54,-.7),Vector3(FLOOR_WIDTH+.20,.25,11.95),wall)
 	for x in [-WALL_X,WALL_X]:
-		world.box(self,Vector3(x,2.23,-.7),Vector3(.20,4.46,11.8),wall,true)
-	world.box(self,Vector3(0,2.23,-6.55),Vector3(FLOOR_WIDTH,4.46,.2),wall,true)
+		shell_panel(Vector3(x,2.23,-.7),Vector3(.20,4.46,11.8),wall)
+	shell_panel(Vector3(0,2.23,-6.55),Vector3(FLOOR_WIDTH,4.46,.2),wall)
 	for span in [Vector2(-FLOOR_WIDTH*.5,ENTRY_X-DOOR_HALF_WIDTH),Vector2(ENTRY_X+DOOR_HALF_WIDTH,FLOOR_WIDTH*.5)]:
-		world.box(self,Vector3((span.x+span.y)*.5,2.23,ENTRY_Z),Vector3(span.y-span.x,4.46,.22),facade,true)
-	world.box(self,Vector3(ENTRY_X,3.38,ENTRY_Z),Vector3(1.14,2.16,.22),facade,true)
+		shell_panel(Vector3((span.x+span.y)*.5,2.23,ENTRY_Z),Vector3(span.y-span.x,4.46,.22),facade)
+	shell_panel(Vector3(ENTRY_X,3.38,ENTRY_Z),Vector3(1.14,2.16,.22),facade)
 	world.box(self,Vector3(0,-.07,5.18),Vector3(FLOOR_WIDTH,.14,.85),facade)
 	build_entrance()
 	for x in [-5.5,-3.0,-.5,2.0,4.5]:
@@ -164,6 +164,11 @@ func build_shell() -> void:
 	for x in [-3.9,3.9]:
 		solid(Vector3(x,.64+STAGE_HEIGHT,-4.2),Vector3(.78,1.28,.78))
 	solid(Vector3(-.25,.48,4.1),Vector3(1.6,.96,.65))
+
+func shell_panel(at: Vector3, size: Vector3, tint: Color) -> void:
+	var panel := world.box(self,at,size,tint,true)
+	# Wait for the editable snapshot to resolve the live opaque panel.
+	world.add_box_occluder.call_deferred(panel)
 
 func build_entrance() -> void:
 	var dark := Color("#191b24")

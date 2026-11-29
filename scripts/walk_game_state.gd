@@ -3,7 +3,11 @@ extends RefCounted
 const CLUB_TRACK = preload("res://assets/party/DJ Dance.mp3")
 
 var home: Node
+const EditableWorld := preload("res://scripts/editable_world.gd")
 var doors := {}
+var doors_by_id := {}
+var door_ids := {}
+var host_supports_door_ids := false
 var club_track: AudioStreamMP3
 var time_since_snapshot := 0.2
 
@@ -14,6 +18,17 @@ func _init(world: Node) -> void:
 	for door in home.get_tree().get_nodes_in_group("map_doors"):
 		if home.is_ancestor_of(door):
 			doors[String(home.get_path_to(door))] = door
+			var id := EditableWorld.target_for(home, door)
+			if not id.is_empty():
+				doors_by_id[id] = door
+				door_ids[door] = id
+
+func door_address(door: Node3D) -> String:
+	var path := String(home.get_path_to(door))
+	return door_ids.get(door, path) if host_supports_door_ids else path
+
+func resolve_door(address: String) -> Node3D:
+	return doors_by_id.get(address, doors.get(address))
 
 func sync_due(delta: float) -> bool:
 	time_since_snapshot += delta
@@ -68,13 +83,28 @@ func apply_prop(actor: Node3D, kind: int, pose: Transform3D, blend: float) -> vo
 			wrist += prop.global_basis.y * 0.08
 		model.point_arm(model.arms[0], skeleton.to_local(wrist), Vector3(0.72, -1.0, -0.28))
 
-func snapshot() -> Dictionary:
-	var door_states := {}
+func door_snapshot(interest: Dictionary, registry: RefCounted, reach: float) -> Dictionary:
+	var states := {}
 	for path in doors:
-		if is_instance_valid(doors[path]):
-			door_states[path] = doors[path].opened
+		var door: Node3D = doors[path]
+		if not is_instance_valid(door):
+			continue
+		for district in interest:
+			var bounds: AABB = registry.districts[district].bounds
+			if bounds.grow(reach).has_point(door.global_position):
+				states[door_ids.get(door, path)] = door.opened
+				break
+	return states
+
+func apply_doors(states: Dictionary) -> void:
+	host_supports_door_ids = true
+	for address in states:
+		var door := resolve_door(address)
+		if is_instance_valid(door):
+			door.set_open(states[address])
+
+func party_snapshot() -> Dictionary:
 	return {
-		"doors": door_states,
 		"party": {
 			"active": home.party.active,
 			"mood": home.party.atmosphere,
@@ -88,8 +118,6 @@ func snapshot() -> Dictionary:
 			"light_mode": home.party.light_mode,
 			"light_accent": home.party.light_accent,
 		},
-		"house": station_snapshot(home.night_game.dj, false),
-		"club": station_snapshot(home.night_game.club_dj, true),
 	}
 
 func station_snapshot(station: Node, club: bool) -> Dictionary:
@@ -97,32 +125,35 @@ func station_snapshot(station: Node, club: bool) -> Dictionary:
 	for index in range(2):
 		var player: AudioStreamPlayer = station.party.music[index]
 		var track := -1
-		if player.playing:
-			if club:
-				if not station.manual or station.sources[index] == 0:
-					track = 0
-			else:
-				track = home.party.tracks.find(player.stream)
-		tracks.append([track, player.get_playback_position(), player.stream_paused,
-			player.pitch_scale, player.volume_db, station.bpm_fields[index].value,
-			station.deck_buses.find(AudioServer.get_bus_index(player.bus))])
+		if club:
+			if player.stream != null and (not station.manual or station.sources[index] == 0):
+				track = 0
+		else:
+			track = home.party.tracks.find(player.stream)
+		tracks.append([track, player.has_stream_playback(), player.stream_paused, station.cue_points[index],
+			PackedFloat32Array([player.get_playback_position(), player.pitch_scale, player.volume_db,
+				station.bpm_fields[index].value, station.routing[index], station.cues[index],
+				station.loop_starts[index], station.loop_ends[index], station.loop_marks[index],
+				station.tempo_faders[index].value])])
 	var mixer := []
 	for channel in range(station.deck_buses.size()):
 		var bus: int = station.deck_buses[channel]
-		var bands := []
+		var bands := PackedFloat32Array()
 		for band in range(6):
 			bands.append(station.eq[channel].get_band_gain_db(band))
 		mixer.append([AudioServer.get_bus_volume_db(bus), bands,
 			AudioServer.is_bus_effect_enabled(bus, 1), AudioServer.is_bus_effect_enabled(bus, 2),
 			station.low_pass[channel].cutoff_hz, station.high_pass[channel].cutoff_hz])
 	return {"tracks": tracks, "mixer": mixer, "fx": [station.echo_enabled, station.reverb_selected,
-		station.echo.tap1_level_db, station.reverb.wet]}
+		station.echo.tap1_level_db, station.reverb.wet, station.echo_beats],
+		"controls": [station.manual, station.party.playing, station.party.track, station.crossfade,
+			PackedFloat32Array(station.gains), PackedFloat32Array(station.trims)]}
 
-func apply_snapshot(state: Dictionary) -> void:
-	for path in state.doors:
-		if is_instance_valid(doors.get(path)):
-			doors[path].set_open(state.doors[path])
+func apply_party(state: Dictionary) -> void:
 	var party: Party = home.party
+	if state.is_empty():
+		party.active = false
+		return
 	if state.has("party"):
 		var shared: Dictionary = state.party
 		party.active = shared.active
@@ -136,36 +167,62 @@ func apply_snapshot(state: Dictionary) -> void:
 		party.deck_light.light_energy = shared.deck_energy
 		party.light_mode = shared.light_mode
 		party.light_accent = shared.light_accent
-	apply_station(home.night_game.dj, false, state.house)
-	apply_station(home.night_game.club_dj, true, state.club)
+
+
+func apply_station_section(state: Dictionary, club: bool) -> void:
+	var station: Node = home.night_game.club_dj if club else home.night_game.dj
+	if state.is_empty():
+		for player: AudioStreamPlayer in station.party.music:
+			if player.has_stream_playback():
+				player.stop()
+		return
+	apply_station(station, club, state)
 
 func apply_station(station: Node, club: bool, state: Dictionary) -> void:
+	var controls: Array = state.controls
+	station.manual = controls[0]
+	station.party.playing = controls[1]
+	station.party.track = controls[2]
+	station.crossfade = controls[3]
+	station.cross_slider.set_value_no_signal(controls[3])
+	station.gains.assign(Array(controls[4]))
+	station.trims.assign(Array(controls[5]))
 	for index in range(2):
 		var player: AudioStreamPlayer = station.party.music[index]
 		var track: Array = state.tracks[index]
 		var source: int = track[0]
-		if source < 0:
-			if player.playing:
-				player.stop()
-			station.titles[index] = ""
-			continue
-		var stream: AudioStream = club_track if club else home.party.tracks[source]
+		var settings: PackedFloat32Array = track[4]
+		station.sources[index] = source
+		station.titles[index] = station.party.track_titles()[source] if source >= 0 else ""
+		station.paused_decks[index] = track[2]
+		station.cue_points[index] = track[3]
+		station.cues[index] = settings[5]
+		station.loop_starts[index] = settings[6]
+		station.loop_ends[index] = settings[7]
+		station.loop_marks[index] = settings[8]
+		station.tempo_faders[index].set_value_no_signal(settings[9])
+		station.bpm_fields[index].set_value_no_signal(settings[3])
+		station.route_deck(index, int(settings[4]))
+		player.pitch_scale = settings[1]
+		player.volume_db = settings[2]
+		var stream: AudioStream = null
+		if source >= 0:
+			stream = club_track if club else home.party.tracks[source]
 		if player.stream != stream:
 			player.stop()
 			player.stream = stream
-		if not player.playing:
-			player.play(track[1])
-		elif absf(player.get_playback_position() - track[1]) > 0.55:
-			player.seek(track[1])
+		if stream == null or not track[1]:
+			if player.has_stream_playback():
+				player.stop()
+			continue
+		if not player.has_stream_playback():
+			player.play(settings[0])
+		elif absf(player.get_playback_position() - settings[0]) > (0.08 if track[2] else 0.3):
+			player.seek(settings[0])
 		player.stream_paused = track[2]
-		player.pitch_scale = track[3]
-		player.volume_db = track[4]
-		station.bpm_fields[index].set_value_no_signal(track[5])
-		station.titles[index] = station.party.track_titles()[source]
-		if track[6] >= 0:
-			player.bus = AudioServer.get_bus_name(station.deck_buses[track[6]])
 	for channel in range(station.deck_buses.size()):
 		var bus: int = station.deck_buses[channel]
+		station.channel_faders[channel].set_value_no_signal(station.gains[channel])
 		var mix: Array = state.mixer[channel]
 		AudioServer.set_bus_volume_db(bus, mix[0])
 		for band in range(6):
@@ -178,4 +235,5 @@ func apply_station(station: Node, club: bool, state: Dictionary) -> void:
 	station.reverb_selected = state.fx[1]
 	station.echo.tap1_level_db = state.fx[2]
 	station.reverb.wet = state.fx[3]
+	station.echo_beats = state.fx[4]
 	station.apply_beat_fx()

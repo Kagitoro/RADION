@@ -1,0 +1,19 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/industrial_plan.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+parcels = Array[Dictionary]([{
+"at": Vector3(-69.3, 0, 44.8), "side": 1, "size": Vector2(15, 12), "height": 6.5, "label": "01 / NORTH FREIGHT", "warehouse": true, "variant": false
+}, {
+"at": Vector3(-67.4, 0, 66), "side": 1, "size": Vector2(19, 13), "height": 7.4, "label": "03 / TRANSFER SHED", "warehouse": true, "variant": true
+}, {
+"at": Vector3(-41.8, 0, 58), "side": -1, "size": Vector2(15, 11), "height": 6.5, "label": "02 / COLD STORAGE", "warehouse": true, "variant": false
+}, {
+"at": Vector3(-67.4, 0, 85.6), "side": 1, "size": Vector2(13, 10), "height": 4.5, "label": "05 / FLEET GARAGE", "warehouse": false, "variant": false
+}, {
+"at": Vector3(-41.4, 0, 75.8), "side": -1, "size": Vector2(15, 11), "height": 7.2, "label": "04 / PRESS WORKS", "warehouse": false, "variant": true
+}, {
+"at": Vector3(-41.4, 0, 89.3), "side": -1, "size": Vector2(8, 10), "height": 5.8, "label": "06 / BOILER HOUSE", "warehouse": false, "variant": true
+}])

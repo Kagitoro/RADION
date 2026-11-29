@@ -19,10 +19,23 @@ func _initialize() -> void:
 	for i in 120:
 		await process_frame
 	var home := current_scene
+	var object_index := EditableWorld.object_index(home)
+	var output := EditableWorld.SCENE_PATH
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--editable-world-output="):
+			output = arg.trim_prefix("--editable-world-output=")
+	if output.is_relative_path():
+		output = "res://".path_join(output)
+	if (int(object_index.snapshot_report.get("archived", 0)) > 0
+			and ProjectSettings.globalize_path(output).simplify_path().to_lower()
+				== ProjectSettings.globalize_path(EditableWorld.SCENE_PATH).to_lower()):
+		push_error("The current snapshot contains archived targets. Export to a separate file for review.")
+		quit(2)
+		return
 	var city := Node3D.new()
 	city.name = "CityEditable"
-	for index in home.get_child_count():
-		var live := home.get_child(index)
+	for child_index in home.get_child_count():
+		var live := home.get_child(child_index)
 		if skip(live):
 			continue
 		var copy := live.duplicate(0)
@@ -33,8 +46,8 @@ func _initialize() -> void:
 	var packed := PackedScene.new()
 	var error := packed.pack(city)
 	if error == OK:
-		error = ResourceSaver.save(packed, EditableWorld.SCENE_PATH, ResourceSaver.FLAG_COMPRESS)
-	print("EXPORT_EDITABLE_WORLD nodes=", tagged, " result=", error_string(error))
+		error = ResourceSaver.save(packed, output, ResourceSaver.FLAG_COMPRESS)
+	print("EXPORT_EDITABLE_WORLD nodes=", tagged, " ambiguous_ids=", object_index.conflicts.size(), " result=", error_string(error))
 	city.free()
 	quit(0 if error == OK else 1)
 
@@ -50,9 +63,22 @@ func skip(node: Node) -> bool:
 ## by order; anything that does not line up is dropped, so it can never come
 ## back as a stray "addition".
 func bind(home: Node, live: Node, copy: Node, city: Node) -> void:
+	if live.has_meta(EditableWorld.ADDITION):
+		var parent := copy.get_parent()
+		copy.free()
+		var addition := live.duplicate()
+		parent.add_child(addition)
+		own_addition(addition, city)
+		return
 	var target := EditableWorld.target_for(home, live)
 	# UI (dialogs, labels) belongs to gameplay scripts, not to the map.
 	if target.is_empty() or copy is Window or copy is Control or copy is CanvasLayer:
+		copy.free()
+		return
+	var object_index := EditableWorld.object_index(home)
+	manifest[target] = true
+	tagged += 1
+	if object_index.removed.has(live):
 		copy.free()
 		return
 	# Bake instanced scenes (house.glb...) as local nodes so the tags are saved.
@@ -62,10 +88,9 @@ func bind(home: Node, live: Node, copy: Node, city: Node) -> void:
 	if copy is GeometryInstance3D:
 		strip_viewport_textures(copy)
 	if copy is Node3D:
-		copy.set_meta(EditableWorld.BASE_TRANSFORM, copy.transform)
-		copy.set_meta(EditableWorld.BASE_VISIBLE, copy.visible)
-	manifest[target] = true
-	tagged += 1
+		var baseline: Array = object_index.baselines.get(live, [copy.transform, copy.visible])
+		copy.set_meta(EditableWorld.BASE_TRANSFORM, baseline[0])
+		copy.set_meta(EditableWorld.BASE_VISIBLE, baseline[1])
 	var live_children := live.get_children()
 	var copy_children := copy.get_children()
 	# duplicate() keeps child order (auto-generated "@" names may differ).
@@ -75,6 +100,13 @@ func bind(home: Node, live: Node, copy: Node, city: Node) -> void:
 			bind(home, live_children[index], copy_children[index], city)
 		else:
 			copy_children[index].free()
+
+func own_addition(node: Node, city: Node3D) -> void:
+	node.owner = city
+	if not node.scene_file_path.is_empty():
+		return
+	for child in node.get_children():
+		own_addition(child, city)
 
 ## Mirrors and screens render through a SubViewport that only exists in the
 ## running game. In the saved scene that texture has no source (black surface,

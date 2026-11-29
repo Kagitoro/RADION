@@ -2,8 +2,20 @@ class_name NightWorld
 extends Node3D
 
 const DAY_LENGTH := 20.0 * 60.0
+const DistrictRegistry := preload("res://scripts/district_registry.gd")
+const IndustrialDistrict := preload("res://scripts/industrial_district.gd")
+const DeliveryDistrict := preload("res://scripts/rooftop_delivery.gd")
+const SkylineTower := preload("res://scripts/skyline_tower.gd")
+const CENTRAL := &"central"
+const INDUSTRIAL := &"industrial_south"
+const METRO := &"metro"
+const SKYLINE := &"skyline"
+const HOUSE := &"house"
 
 var home: Home
+var district_registry := DistrictRegistry.new()
+const DistrictPersistence := preload("res://scripts/district_persistence.gd")
+var district_persistence: DistrictPersistence
 var initialized := false
 var street := Node3D.new()
 var smoking_spot := Vector3.ZERO
@@ -18,11 +30,15 @@ var retail: Array[Node3D] = []
 var subway: SubwayStation
 var district: NightDistrict
 var delivery: Node3D
+var industrial_district: Node3D
+var industrial_stream: RefCounted
 var day_elapsed := 0.0
 var daylight := 0.0
 var cycle_environment: Environment
 var cycle_sky: ShaderMaterial
 var cycle_lights: Array[DirectionalLight3D] = []
+var cycle_shadow_distances: Array[float] = []
+const NIGHT_DIRECTIONAL_SHADOW_DISTANCE := 16.0
 
 func _init(game_home: Home) -> void:
 	home = game_home
@@ -31,6 +47,7 @@ func setup() -> void:
 	add_child(street)
 	install_floor()
 	refresh()
+	register_districts()
 	clear_street_trees()
 	setup_day_cycle()
 	build_street()
@@ -39,9 +56,65 @@ func setup() -> void:
 	initialized = true
 
 func build_delivery() -> void:
-	delivery = preload("res://scripts/rooftop_delivery.gd").new()
-	street.add_child(delivery)
-	delivery.build(self)
+	delivery = district_registry.initialize(SKYLINE)
+	industrial_district = district_registry.initialize(INDUSTRIAL)
+	var args := OS.get_cmdline_user_args()
+	if "--stream-industrial" in args and "--fully-loaded-world" not in args and "--export-editable-world" not in args:
+		industrial_stream = preload("res://scripts/industrial_stream.gd").new(self, industrial_district)
+
+func create_delivery() -> Node3D:
+	var route := DeliveryDistrict.new()
+	street.add_child(route)
+	route.build(self)
+	DistrictRegistry.bind_object(route.tower, SKYLINE, &"tower")
+	DistrictRegistry.bind_object(route.truck, SKYLINE, &"pickup")
+	for slot in route.cargo.size():
+		DistrictRegistry.bind_object(route.cargo[slot], SKYLINE, StringName("speaker_%d" % slot))
+	return route
+
+func create_industrial() -> Node3D:
+	var industrial := IndustrialDistrict.new(self)
+	street.add_child(industrial)
+	industrial.build()
+	return industrial
+
+func register_districts() -> void:
+	DistrictRegistry.bind_object(self, CENTRAL, &"world")
+	DistrictRegistry.bind_object(street, CENTRAL, &"street")
+	var north_gate := street.to_global(Vector3(-55.3, 0, -34.9))
+	var south_gate := street.to_global(Vector3(-55.3, 0, 33.9))
+	var stairs := SubwayStation.OPENING.get_center()
+	var metro_entry := street.to_global(Vector3(stairs.x, 0, stairs.y))
+	var central_bounds := NightDistrict.BOUNDS.expand(Vector2(0, 0))
+	var house_bounds := Rect2()
+	for row in home.records.values():
+		if row.kind != "floor" or row.deleted or row.id == floor_id:
+			continue
+		var room: Rect2 = home.rooms.room_world_bounds(row)
+		house_bounds = room if not house_bounds.has_area() else house_bounds.merge(room)
+	district_registry.register(HOUSE, AABB(Vector3(house_bounds.position.x, door_center.y - .25, house_bounds.position.y),
+		Vector3(house_bounds.size.x, 5.25, house_bounds.size.y)), home.house.global_position,
+		[CENTRAL], {&"front_door": door_center}, func() -> Node3D: return home.house)
+	district_registry.initialize(HOUSE)
+	district_registry.register(CENTRAL, district_bounds(central_bounds, -.25, 18), door_center,
+		[HOUSE, METRO, SKYLINE, INDUSTRIAL], {&"front_door": door_center, &"subway_stairs": metro_entry,
+			&"north_gate": north_gate, &"south_gate": south_gate,
+			&"intro_city_entry": street.to_global(Vector3(-55.3, 0, -15)),
+			&"intro_parking": street.to_global(Vector3(-10, 0, -1.5))}, create_central)
+	var metro_bounds := SubwayStation.STATION.merge(SubwayStation.OPENING).merge(SubwayStation.TRAIN_CORRIDOR)
+	district_registry.register(METRO, district_bounds(metro_bounds, -8, -.25),
+		metro_entry, [CENTRAL], {&"subway_stairs": metro_entry}, create_subway)
+	var tower_origin := SkylineTower.ORIGIN
+	var tower_bounds := Rect2(SkylineTower.COURT.position + Vector2(tower_origin.x, tower_origin.z), SkylineTower.COURT.size)
+	district_registry.register(SKYLINE, district_bounds(tower_bounds, -.25, SkylineTower.ROOF + 4.0),
+		street.to_global(tower_origin), [CENTRAL], {&"north_gate": north_gate,
+			&"pickup_spawn": street.to_global(DeliveryDistrict.SPAWN)}, create_delivery)
+	district_registry.register(INDUSTRIAL, district_bounds(IndustrialDistrict.BOUNDS, -.25, 12),
+		south_gate, [CENTRAL], {&"south_gate": south_gate}, create_industrial)
+
+func district_bounds(bounds: Rect2, bottom: float, top: float) -> AABB:
+	return street.global_transform * AABB(Vector3(bounds.position.x, bottom, bounds.position.y),
+		Vector3(bounds.size.x, top - bottom, bounds.size.y))
 
 func install_floor() -> void:
 	var model := Node3D.new()
@@ -115,12 +188,32 @@ func setup_day_cycle() -> void:
 	cycle_environment.background_mode = Environment.BG_SKY
 	cycle_environment.background_energy_multiplier = 1.0
 	for light in home.find_children("*", "DirectionalLight3D", true, false):
-		cycle_lights.append(light as DirectionalLight3D)
+		var directional := light as DirectionalLight3D
+		cycle_lights.append(directional)
+		cycle_shadow_distances.append(directional.directional_shadow_max_distance)
 	apply_daylight(0.0)
 	for light in home.scene_lighting.get_children():
 		light.light_energy *= .78
 
+func start_district_persistence() -> void:
+	if SavePaths.is_test_run() or (WalkSession.active and not multiplayer.is_server()):
+		return
+	if "--export-editable-world" in OS.get_cmdline_user_args() or Array(OS.get_cmdline_args()).any(
+			func(arg: String) -> bool: return arg.ends_with("tools/export_editable_world.gd")):
+		return
+	var file := DistrictPersistence.HOST_FILE if WalkSession.active else DistrictPersistence.SOLO_FILE
+	district_persistence = DistrictPersistence.new(self, WalkSession.active, SavePaths.file(file))
+	district_persistence.start()
+
+func checkpoint_districts() -> void:
+	if district_persistence != null:
+		district_persistence.checkpoint()
+
 func _process(delta: float) -> void:
+	if industrial_stream != null:
+		industrial_stream.tick(delta)
+	if district_persistence != null:
+		district_persistence.tick(delta)
 	if not initialized or cycle_environment == null or home.modal:
 		return
 	day_elapsed = fposmod(day_elapsed + delta, DAY_LENGTH)
@@ -137,9 +230,16 @@ func apply_daylight(amount: float) -> void:
 	cycle_sky.set_shader_parameter("daylight", amount)
 	cycle_environment.ambient_light_color = Color("#9daed0").lerp(Color("#e6e6da"), amount)
 	cycle_environment.ambient_light_energy = lerpf(.24, .61, amount)
-	for light in cycle_lights:
+	for index in cycle_lights.size():
+		var light := cycle_lights[index]
 		light.light_energy = lerpf(.055, .39, amount)
 		light.light_color = Color("#a6bded").lerp(Color("#fff0d8"), amount)
+		# The low-energy moonlight keeps nearby shadows; daylight uses the authored range.
+		var day_distance := cycle_shadow_distances[index]
+		light.directional_shadow_max_distance = lerpf(
+			minf(day_distance, NIGHT_DIRECTIONAL_SHADOW_DISTANCE), day_distance, amount)
+	if industrial_district != null:
+		industrial_district.set_daylight(amount)
 
 func build_street() -> void:
 	box(street,Vector3(-10,-.026,0),Vector3(7,.05,16),Color("#191c24"))
@@ -174,9 +274,7 @@ func build_street() -> void:
 	NightDistrict.park_car(street,4,Vector3(-9,0,4.7),PI)
 
 func build_club_access() -> void:
-	district = NightDistrict.new(self)
-	street.add_child(district)
-	district.build()
+	district = district_registry.initialize(CENTRAL)
 	for index in range(6):
 		box(street,Vector3(-10,.009,-1.25+index*.5),Vector3(3.55,.008,.24),Color("#a5a9ad"))
 	for side in [-1,1]:
@@ -185,17 +283,31 @@ func build_club_access() -> void:
 	nightclub = Nightclub.new(self)
 	street.add_child(nightclub)
 	nightclub.build()
+	district_registry.link_part(CENTRAL, &"radion_club", nightclub)
 	shop = StreetShop.new(self)
 	street.add_child(shop)
 	shop.build()
+	district_registry.link_part(CENTRAL, &"night_shop", shop)
 	for is_dj_store in [false,true]:
 		var store := CityRetail.new(self,is_dj_store)
 		street.add_child(store)
 		store.build()
+		district_registry.link_part(CENTRAL, &"deck_room" if is_dj_store else &"supermarket", store)
 		retail.append(store)
-	subway = SubwayStation.new(self)
-	street.add_child(subway)
-	subway.build()
+	subway = district_registry.initialize(METRO)
+
+func create_central() -> Node3D:
+	var center := NightDistrict.new(self)
+	street.add_child(center)
+	center.build()
+	return center
+
+func create_subway() -> Node3D:
+	var station := SubwayStation.new(self)
+	street.add_child(station)
+	station.build()
+	DistrictRegistry.bind_object(station.train, METRO, &"train")
+	return station
 
 func club_ground_at(point: Vector2) -> float:
 	if not is_instance_valid(nightclub):
@@ -206,6 +318,8 @@ func club_ground_at(point: Vector2) -> float:
 		var court_point := local-Vector2(tower.position.x,tower.position.z)
 		if tower.COURT.has_point(court_point):
 			return tower.global_position.y+tower.COURT_SURFACE
+	if is_instance_valid(industrial_district) and industrial_district.covers(local):
+		return door_center.y
 	return door_center.y if NightDistrict.BOUNDS.has_point(local) else -INF
 
 func build_shelter() -> void:
@@ -317,13 +431,14 @@ func lamp(at: Vector3) -> void:
 	box(street,at+Vector3(.2,3.37,0),Vector3(.53,.06,.18),Color("#a1bac6"))
 	point_light(street,at+Vector3(.2,3.2,0),Color("#ffc995"),1.10,7.5)
 
-func point_light(parent: Node3D, point: Vector3, tint: Color, energy: float, range_value: float) -> void:
+func point_light(parent: Node3D, point: Vector3, tint: Color, energy: float, range_value: float) -> OmniLight3D:
 	var light := OmniLight3D.new()
 	light.position = point
 	light.light_color = tint
 	light.light_energy = energy
 	light.omni_range = range_value
 	parent.add_child(light)
+	return light
 
 func add_sign(parent: Node3D, text: String, at: Vector3, angle: Vector3, color: Color, pixels: float) -> void:
 	var label := Label3D.new()
@@ -336,11 +451,12 @@ func add_sign(parent: Node3D, text: String, at: Vector3, angle: Vector3, color: 
 	label.outline_size = 4
 	parent.add_child(label)
 
-func box(parent: Node3D, at: Vector3, size: Vector3, tint: Color, solid: bool = false, invisible: bool = false) -> void:
+func box(parent: Node3D, at: Vector3, size: Vector3, tint: Color, solid: bool = false, invisible: bool = false) -> MeshInstance3D:
 	var shape := BoxMesh.new()
 	shape.size = size
+	var model: MeshInstance3D
 	if not invisible:
-		mesh(parent,shape,at,tint)
+		model = mesh(parent,shape,at,tint)
 	if solid:
 		var body := StaticBody3D.new()
 		body.collision_layer = 1
@@ -352,6 +468,25 @@ func box(parent: Node3D, at: Vector3, size: Vector3, tint: Color, solid: bool = 
 		collision.shape = volume
 		body.add_child(collision)
 		parent.add_child(body)
+	return model
+
+func add_box_occluder(panel: MeshInstance3D) -> void:
+	if not is_instance_valid(panel) or not panel.is_visible_in_tree() or home.headless:
+		return
+	if not home.game_mode or not panel.get_viewport().use_occlusion_culling:
+		return
+	var launcher := get_tree().get_script() as Script
+	if (launcher != null and launcher.resource_path == "res://tools/export_editable_world.gd") \
+			or "--export-editable-world" in OS.get_cmdline_user_args():
+		return
+	# Keep the occluder inside the opaque mesh. Parenting preserves editor transforms and visibility.
+	var bounds := panel.get_aabb()
+	var box_shape := BoxOccluder3D.new()
+	box_shape.size = bounds.size * .98
+	var occluder := OccluderInstance3D.new()
+	occluder.occluder = box_shape
+	occluder.position = bounds.get_center()
+	panel.add_child(occluder)
 
 func sphere(parent: Node3D, at: Vector3, scale_value: Vector3, tint: Color) -> void:
 	var shape := SphereMesh.new()

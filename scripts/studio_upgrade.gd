@@ -42,6 +42,7 @@ static func refit_layout(home: Home) -> void:
 		var missing := shared_bounds.position.y - expanded.position.y
 		if missing > 0.08 and absf(float(shared.x) - expanded.position.x) < 0.15:
 			home.construction.commit({"pieces": [{"template":"wall", "label":"Стена спальни",
+					"world_id":"studio-refit-wall",
 					"x":shared.x, "y":shared.y, "z":expanded.position.y + missing * 0.5,
 					"w":missing, "h":shared.h, "d":shared.d, "r":-90.0, "room_owner":"studio"}]}, false, false)
 	if home.records.has("base-143"):

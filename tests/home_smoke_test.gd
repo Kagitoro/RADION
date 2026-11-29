@@ -12,6 +12,8 @@ func run(errors: Array[String]) -> void:
 	if home.records.size() < 180 or home.inventory.size() < 35 or home.catalog.size() < 10:
 		errors.append("Неполная сцена или библиотека")
 	check_house_lights(errors)
+	await check_district_contract(errors)
+	check_district_persistence(errors)
 	var stove := ""
 	for id in home.originals:
 		if str(home.originals[id].label) == "Плита и духовой шкаф":
@@ -92,6 +94,203 @@ func run(errors: Array[String]) -> void:
 	await check_floor_plan(errors)
 	check_inventory(errors)
 	check_input_actions(errors)
+
+func check_district_contract(errors: Array[String]) -> void:
+	var registry = home.night_world.district_registry
+	var street := home.night_world.street
+	for id in [&"house", &"central", &"metro", &"skyline", &"industrial_south"]:
+		if registry.root_for(id) == null or not registry.districts[id].bounds.has_volume():
+			errors.append("WORLD: пропал загруженный район " + String(id))
+	if registry.district_at(street.to_global(Vector3(-55.3, 0, 60))) != &"industrial_south":
+		errors.append("WORLD: глобальные границы промрайона не совпадают с картой")
+	var edit := preload("res://scripts/editable_world.gd")
+	var fixture := Node3D.new()
+	fixture.name = "WorldSmokeFixture"
+	fixture.position = Vector3(180, 0, 0)
+	home.add_child(fixture)
+	var door_scene := preload("res://assets/map_door.tscn")
+	var door := door_scene.instantiate() as Node3D
+	fixture.add_child(door)
+	var index := edit.object_index(home)
+	fixture.set_meta("radion_object_id", "object:test/fixture")
+	index.bind(fixture, "object:test/fixture")
+	var stable_id: String = edit.target_for(home, door)
+	var legacy_id := "tree:/%d/0" % fixture.get_index()
+	var legacy_before := edit.resolve(home, legacy_id)
+	var sibling := Node3D.new()
+	fixture.add_child(sibling)
+	fixture.move_child(sibling, 0)
+	var rebuilt := preload("res://scripts/world_object_index.gd").new()
+	rebuilt.build(home)
+	if (stable_id.is_empty() or edit.resolve(home, stable_id) != door
+			or edit.resolve(home, legacy_id) != door or legacy_before != door or rebuilt.by_node.get(door) != stable_id):
+		errors.append("WORLD: перестановка нарушила стабильную адресацию")
+	var door_sync := preload("res://scripts/walk_game_state.gd").new(home)
+	await check_station_snapshot(door_sync, errors)
+	var path := String(home.get_path_to(door))
+	if door_sync.door_address(door) != path or door_sync.resolve_door(path) != door:
+		errors.append("MULTIPLAYER: путь двери несовместим со старым протоколом")
+	door_sync.host_supports_door_ids = true
+	if door_sync.door_address(door) != stable_id or door_sync.resolve_door(stable_id) != door:
+		errors.append("MULTIPLAYER: стабильный адрес двери не разрешается")
+	var door_registry := preload("res://scripts/district_registry.gd").new()
+	door_registry.register(&"door_test", AABB(fixture.position - Vector3.ONE, Vector3.ONE * 2),
+		fixture.position, [], {}, func(): return fixture)
+	var scoped := door_sync.door_snapshot({&"door_test": true}, door_registry, 3.2)
+	if not scoped.has(stable_id) or not door_sync.door_snapshot({}, door_registry, 3.2).is_empty():
+		errors.append("MULTIPLAYER: снимок двери не учитывает район интереса")
+	door_sync.apply_doors({stable_id: true})
+	if not door.opened:
+		errors.append("MULTIPLAYER: надёжное состояние двери не применилось")
+	door.set_open(false)
+	var edited := Node3D.new()
+	var changed_door := door.duplicate(0) as Node3D
+	edited.add_child(changed_door)
+	changed_door.owner = edited
+	changed_door.set_meta(edit.TARGET, stable_id)
+	changed_door.set_meta(edit.BASE_TRANSFORM, door.transform)
+	changed_door.set_meta(edit.BASE_VISIBLE, door.visible)
+	changed_door.position.x += 2.0
+	var added := door_scene.instantiate() as Node3D
+	edited.add_child(added)
+	added.owner = edited
+	added.position = Vector3(190, 0, 0)
+	var archived := door_scene.instantiate() as Node3D
+	edited.add_child(archived)
+	archived.owner = edited
+	archived.set_meta(edit.ARCHIVED, "tree:/removed")
+	edited.set_meta("radion_manifest", {stable_id: true})
+	var packed := PackedScene.new()
+	packed.pack(edited)
+	edited.free()
+	for attempt in range(2):
+		door.position.x = 0.0
+		var loaded := packed.instantiate() as Node3D
+		var addition := loaded.get_child(1)
+		if attempt == 0:
+			loaded.set_meta("radion_manifest", {legacy_id: true})
+			loaded.get_child(0).set_meta(edit.TARGET, legacy_id)
+		var result := edit.apply_snapshot(home, loaded)
+		if (result.changed != 1 or result.additions != 1 or result.archived != 1 or not is_equal_approx(door.position.x, 2.0)
+				or door.get_node("Leaf").collision_layer != 1 or addition.get_parent() != home
+				or addition.get_node("Leaf").collision_layer != 1):
+			errors.append("WORLD: трансформация или добавление потерялись при повторном применении снимка")
+		loaded.free()
+		if not is_instance_valid(addition):
+			break
+		addition.set_open(true)
+		await home.get_tree().create_timer(.36).timeout
+		if not addition.opened or absf(addition.get_node("Leaf").rotation.y) < 1.0:
+			errors.append("WORLD: дверь из снимка потеряла взаимодействие")
+		addition.free()
+	fixture.free()
+	var future := preload("res://scripts/district_registry.gd").new()
+	var create_root := func() -> Node3D:
+		var root := Node3D.new()
+		home.add_child(root)
+		return root
+	var far_corner := Vector3(460, 0, 460)
+	future.register(&"test_district", AABB(far_corner, Vector3(40, 20, 40)), far_corner,
+		[], {}, create_root)
+	future.register(&"west", AABB(Vector3(-500, -8, -500), Vector3(500, 28, 1000)), Vector3.ZERO,
+		[], {}, create_root)
+	future.register(&"east", AABB(Vector3(0, -8, -500), Vector3(500, 28, 1000)), Vector3.ZERO,
+		[], {}, create_root)
+	for sample in [[Vector3(-499.99, 0, -499.99), &"west"], [Vector3(499.99, 0, 499.99), &"test_district"],
+			[Vector3(-0.01, 0, 0), &"west"], [Vector3(0.01, 0, 0), &"east"],
+			[Vector3(500.01, 0, 0), &""], [Vector3(0, -8.01, 0), &""],
+			[Vector3(NAN, 0, 0), &""], [Vector3(0, INF, 0), &""]]:
+		if future.district_at(sample[0]) != sample[1]:
+			errors.append("WORLD: неверный сетевой район для %s" % str(sample[0]))
+	future.store_state(&"test_district", {"door_open": true})
+	var first_root := future.initialize(&"test_district")
+	first_root.free()
+	var next_root := future.initialize(&"test_district")
+	if (future.district_at(far_corner + Vector3.ONE) != &"test_district"
+			or future.state_for(&"test_district").data.door_open != true):
+		errors.append("WORLD: состояние района зависит от времени жизни корневого узла")
+	next_root.free()
+
+func check_district_persistence(errors: Array[String]) -> void:
+	var persistence := preload("res://scripts/district_persistence.gd")
+	var storage := preload("res://scripts/district_checkpoint.gd")
+	var world := home.night_world
+	var path := SavePaths.file("district_smoke")
+	var state := persistence.new(world, false, path)
+	var stock := state.capture()
+	var crate := home.night_game.speaker_box
+	var crate_pose: Transform3D = crate.global_transform.translated(Vector3(.2, 0, 0))
+	crate.place_at(crate_pose, true)
+	var cargo: Node3D = world.delivery.cargo[0]
+	var original := cargo.global_transform
+	var position := world.street.to_global(Vector3(-55.3, .1, 70))
+	cargo.global_position = position
+	var door_scene := preload("res://assets/map_door.tscn")
+	var door := door_scene.instantiate() as Node3D
+	home.add_child(door)
+	door.global_position = position + Vector3.RIGHT * 2
+	world.DistrictRegistry.bind_object(door, world.INDUSTRIAL, &"persistence_test_door")
+	door.set_open(true)
+	if state.checkpoint() != OK:
+		errors.append("WORLD: запись состояния района не удалась")
+	for step in range(20):
+		door.free()
+		door = door_scene.instantiate()
+		home.add_child(door)
+		door.global_position = position + Vector3.RIGHT * 2
+		world.DistrictRegistry.bind_object(door, world.INDUSTRIAL, &"persistence_test_door")
+		cargo.global_transform = original
+		crate.pack()
+		persistence.new(world, false, path).start()
+		if not door.opened or not cargo.global_position.is_equal_approx(position) or not crate.deployed() or not crate.global_transform.is_equal_approx(crate_pose):
+			errors.append("WORLD: состояние потеряно после пересоздания узла")
+			break
+	door.set_open(false)
+	if state.checkpoint() != OK:
+		errors.append("WORLD: не записано второе поколение")
+	var broken := FileAccess.open(path + ".1", FileAccess.WRITE)
+	if broken != null:
+		broken.store_string("interrupted")
+		broken.close()
+	persistence.new(world, false, path).start()
+	if not door.opened or persistence.new(world, true, path).checkpoint() != ERR_UNAUTHORIZED:
+		errors.append("WORLD: резервное поколение или проверка владельца не сработали")
+	door.free()
+	for id in stock:
+		world.district_registry.store_state(id, stock[id])
+	state.restore()
+	for file in storage.files(path):
+		if FileAccess.file_exists(file):
+			DirAccess.remove_absolute(file)
+	print("DISTRICT_PERSISTENCE 20 recreations and checkpoint recovery")
+
+func check_station_snapshot(sync: RefCounted, errors: Array[String]) -> void:
+	var station = home.night_game.dj
+	var original: Dictionary = sync.station_snapshot(station, false)
+	var snapshot: Dictionary = original.duplicate(true)
+	var stopped: Array = snapshot.tracks[1]
+	stopped[0] = 0
+	stopped[1] = false
+	stopped[3][0] = 12.0
+	stopped[4][3] = 133.0
+	sync.apply_station_section(snapshot, false)
+	var player: AudioStreamPlayer = home.party.music[1]
+	if player.playing or player.stream != home.party.tracks[0] or station.bpm_fields[1].value != 133.0 or station.cue_points[1][0] != 12.0:
+		errors.append("MULTIPLAYER: загруженная остановленная дека потеряла трек или настройки")
+	player.play(8.0)
+	await home.get_tree().create_timer(0.15).timeout
+	player.stream_paused = true
+	var paused: Dictionary = sync.station_snapshot(station, false)
+	if not paused.tracks[1][1] or not paused.tracks[1][2] or paused.tracks[1][4][0] < 7.9:
+		errors.append("MULTIPLAYER: снимок потерял позицию деки на паузе")
+	player.stop()
+	sync.apply_station_section(paused, false)
+	await home.get_tree().create_timer(0.15).timeout
+	if not player.has_stream_playback() or not player.stream_paused or absf(player.get_playback_position() - paused.tracks[1][4][0]) > 0.15:
+		errors.append("MULTIPLAYER: поздний снимок не восстановил паузу и позицию деки")
+	if var_to_bytes(snapshot).size() > 1250:
+		errors.append("MULTIPLAYER: снимок станции вышел за бюджет пакета")
+	sync.apply_station_section(original, false)
 
 func check_dining_chairs(errors: Array[String]) -> void:
 	var pair: StaticBody3D = home.bodies.get("base-49")

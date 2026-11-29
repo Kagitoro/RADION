@@ -3,6 +3,7 @@ extends Node3D
 const LEVEL := 3.15
 const LEVELS := 5
 const ROOF := LEVEL * LEVELS
+const ORIGIN := Vector3(-68, 0, -47)
 const COURT := Rect2(-8.0,-12.30,26.0,24.65)
 const COURT_SURFACE := .017
 const STONE := Color("#4b4c58")
@@ -17,7 +18,7 @@ var stage_switch: Vector3
 func build(city: NightWorld) -> void:
 	world = city
 	name = "SkylineTower"
-	position = Vector3(-68, 0, -47)
+	position = ORIGIN
 	build_court()
 	build_shell()
 	for floor_number in range(LEVELS):

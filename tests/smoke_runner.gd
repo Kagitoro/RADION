@@ -38,6 +38,12 @@ func start_restart_check(errors: Array[String]) -> void:
 	ConfigFile.new().save(MainMenu.CHECKPOINT)
 	GameSettings.set_language("ru")
 	home.storage.save_project()
+	var storage := preload("res://scripts/district_checkpoint.gd")
+	for path in storage.files(SavePaths.file("district_state_solo")):
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		if file != null:
+			file.store_string("restart probe")
+			file.close()
 	for path in GameReset.progress_files():
 		if not FileAccess.file_exists(path):
 			errors.append("Рестарт: тест не смог создать файл прогресса " + path.get_file())

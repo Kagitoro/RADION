@@ -15,6 +15,7 @@ const WALKS := [
 const VEHICLES := [preload("res://assets/city/street_compact.glb"),preload("res://assets/city/street_pickup.glb")]
 const CAR_SIZES := [Vector3(1.84,1.68,3.87),Vector3(2.10,1.89,4.91)]
 const BOUNDS := Rect2(-77,-35,63.1,69)
+const SOUTH_GATE := Vector2(-61.1, -50.15)
 const TRAFFIC_ROUTE := [Vector3(-18.55,0,-19.35),Vector3(-18.55,0,20.55),Vector3(-55.48,0,20.55),Vector3(-55.48,0,-19.35)]
 
 var world: NightWorld
@@ -39,7 +40,8 @@ func build() -> void:
 	var center := BOUNDS.get_center()
 	build_ground_collision()
 	var barrier := Color("#383d4c")
-	world.box(self,Vector3(center.x,.65,33.9),Vector3(63.1,1.3,.22),barrier,true)
+	# Keep the original mesh and body indices used by the editable snapshot.
+	world.box(self,Vector3((SOUTH_GATE.y+BOUNDS.end.x)*.5,.65,33.9),Vector3(BOUNDS.end.x-SOUTH_GATE.y,1.3,.22),barrier,true)
 	for span in [Vector2(BOUNDS.position.x,-59.26),Vector2(-51.34,BOUNDS.end.x)]:
 		world.box(self,Vector3((span.x+span.y)*.5,.65,-34.9),Vector3(span.y-span.x,1.3,.22),barrier,true)
 	# Retain the original gate nodes so overrides in city_editable.scn keep their paths.
@@ -150,12 +152,13 @@ func tiled_material(texture: Texture2D, tint: Color, repeats: float) -> Standard
 	material.roughness = .92
 	return material
 
-func textured_box(parent: Node3D, at: Vector3, size: Vector3, material: StandardMaterial3D) -> void:
+func textured_box(parent: Node3D, at: Vector3, size: Vector3, material: StandardMaterial3D) -> MeshInstance3D:
 	var shape := BoxMesh.new()
 	shape.size = size
 	var model: MeshInstance3D = world.mesh(parent,shape,at,Color.WHITE)
 	model.material_override = material
 	model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return model
 
 func build_blocks() -> void:
 	warm_glass.albedo_color = Color("#ad8865")
@@ -189,7 +192,8 @@ func build_house(at: Vector3, yaw: float, footprint: Vector2, floors: int, palet
 	pivot.rotation.y = yaw
 	var height := 3.1*floors
 	var dimensions := Vector3(footprint.x,height,footprint.y)
-	textured_box(pivot,Vector3.UP*height*.5,dimensions,wall_materials[palette])
+	var shell := textured_box(pivot,Vector3.UP*height*.5,dimensions,wall_materials[palette])
+	world.add_box_occluder.call_deferred(shell)
 	world.box(pivot,Vector3.UP*height*.5,dimensions,Color.TRANSPARENT,true,true)
 	var stone := Color("#928984")
 	world.box(pivot,Vector3(0,.19,0),Vector3(footprint.x+.10,.38,footprint.y+.10),stone)
