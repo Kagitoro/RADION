@@ -7,7 +7,7 @@ extends SceneTree
 ##   godot --path . --script res://tools/export_editable_world.gd
 ## Add --headless to skip the window.
 
-const EditableWorld := preload("res://scripts/editable_world.gd")
+const EditableWorld := preload("res://scripts/world/editable_world.gd")
 ## Gameplay-driven nodes that are rebuilt every run and must not be baked.
 const SKIP_SCRIPTS := ["player.gd", "hud.gd", "party.gd", "night_game.gd", "scene_finish.gd"]
 

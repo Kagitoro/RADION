@@ -5,7 +5,7 @@
 | Раздел | Контракт |
 | --- | --- |
 | Назначение | Движение, камера, взаимодействия и локальные действия. |
-| Основные файлы | scripts/player.gd; night_game.gd; home_controls.gd; placement_ghost.gd; party_consumables.gd |
+| Основные файлы | [Player](../../scripts/player/player.gd); [StageGestures](../../scripts/player/stage_gestures.gd); [NightGame](../../scripts/core/night_game.gd); [HomeControls](../../scripts/core/home_controls.gd); [PlacementGhost](../../scripts/house/placement_ghost.gd); [PartyConsumables](../../scripts/npc/party_consumables.gd) |
 | Публичные точки входа | Player.move_to(), look_motion(), mouth_anchor(), vomit(); NightGame.interact(); Home.set_modal(), set_overlay(); Party.take(), use_held(), throw_held(). |
 | Зависимости | HOUSE, UI, MODELS, NPC, MULTIPLAYER — см. [индекс](../MODULES.md) |
 | Данные и сохранения | Input Map project.godot; настройки GameSettings; checkpoint MainMenu; текущие позы в памяти. |

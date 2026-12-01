@@ -1,6 +1,6 @@
 [gd_scene format=4]
 
-[ext_resource type="Script" path="res://scripts/front_door.gd" id="1_06coq"]
+[ext_resource type="Script" path="res://scripts/house/front_door.gd" id="1_06coq"]
 [ext_resource type="Texture2D" path="res://assets/entrance/wooden_front_door_hm8_walnut.png" id="2_veq43"]
 [ext_resource type="Texture2D" path="res://assets/entrance/wooden_front_door_a6270e5aded49e2a.png" id="3_f0m6r"]
 [ext_resource type="Texture2D" path="res://assets/entrance/wooden_front_door_d57ead1c467bf4f9.png" id="4_dtd3b"]

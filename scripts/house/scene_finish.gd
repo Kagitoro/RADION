@@ -61,7 +61,7 @@ func sync_ceilings() -> void:
 		var model: MeshInstance3D = ceilings.get(row.id)
 		if model==null:
 			model = MeshInstance3D.new()
-			var room_key := preload("res://scripts/world_object_index.gd").house_item_key(String(row.id), row)
+			var room_key := preload("res://scripts/world/world_object_index.gd").house_item_key(String(row.id), row)
 			model.set_meta("radion_object_id", "object:house/ceiling/" + room_key)
 			model.mesh = BoxMesh.new()
 			var material := StandardMaterial3D.new()

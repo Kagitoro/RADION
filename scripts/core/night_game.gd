@@ -36,7 +36,7 @@ var hint_name := ""
 var hint_kind := ""
 var flashlight: SpotLight3D
 var litter: Dictionary[int, Node3D] = {}
-const KitchenFridge = preload("res://scripts/kitchen_fridge.gd")
+const KitchenFridge = preload("res://scripts/house/kitchen_fridge.gd")
 var fridge: KitchenFridge
 const CLEANUP_REWARD := 12
 const LITTER := [
@@ -141,9 +141,9 @@ func setup() -> void:
 	intro = ArrivalIntro.new()
 	add_child(intro)
 	intro.setup(home,self)
-	phone = preload("res://scripts/radion_phone.gd").new(self)
+	phone = preload("res://scripts/phone/radion_phone.gd").new(self)
 	home.hud.root.add_child(phone)
-	gestures = preload("res://scripts/stage_gestures.gd").new(self)
+	gestures = preload("res://scripts/player/stage_gestures.gd").new(self)
 	home.hud.root.add_child(gestures)
 	home.player.stage_gestures = gestures
 	menu = MainMenu.new()
@@ -523,7 +523,7 @@ func interact() -> void:
 	var employee: Node3D = home.club.staff_target()
 	if employee != null:
 		if employee==home.club.staff[2] and intro.home_soundcheck_done and not intro.samir_confirmed and not home.club.shift.active:
-			var scene := preload("res://scripts/samir_booking.gd").new()
+			var scene := preload("res://scripts/club/samir_booking.gd").new()
 			add_child(scene)
 			scene.start(self,employee)
 			return

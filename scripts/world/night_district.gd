@@ -22,7 +22,7 @@ var world: NightWorld
 const TRAFFIC_GAP := 7.4
 
 var traffic: Array[Dictionary] = []
-const Fleet = preload("res://scripts/city_traffic_car.gd")
+const Fleet = preload("res://scripts/transport/city_traffic_car.gd")
 var traffic_curve := Curve3D.new()
 var route_length := 0.0
 var walkers: Array[Dictionary] = []

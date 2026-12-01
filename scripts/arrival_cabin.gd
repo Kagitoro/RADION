@@ -8,8 +8,8 @@ var column := Node3D.new()
 var wheel := Node3D.new()
 var phone := Node3D.new()
 var phone_amount := 0.0
-const PhoneUI = preload("res://scripts/arrival_phone_ui.gd")
-const TapHand = preload("res://scripts/arrival_tap_hand.gd")
+const PhoneUI = preload("res://scripts/phone/arrival_phone_ui.gd")
+const TapHand = preload("res://scripts/phone/arrival_tap_hand.gd")
 var phone_ui: PhoneUI
 var tap_hand: TapHand
 var cabin_light: OmniLight3D
@@ -171,7 +171,7 @@ func build_phone() -> void:
 	phone.add_child(viewport)
 	phone_ui = PhoneUI.new()
 	viewport.add_child(phone_ui)
-	preload("res://scripts/radion_phone_model.gd").build(phone,viewport.get_texture())
+	preload("res://scripts/phone/radion_phone_model.gd").build(phone,viewport.get_texture())
 	phone.hide()
 
 func sit(rig: GuestModel) -> void:

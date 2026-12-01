@@ -5,9 +5,9 @@
 | Раздел | Контракт |
 | --- | --- |
 | Назначение | Дом, планировка, проёмы и редактор интерьера. |
-| Основные файлы | scripts/home.gd; room_layout.gd; project_storage.gd; plan.gd; openings.gd; construction.gd; kitchen_finish.gd; bathroom_refit.gd; studio_upgrade.gd |
+| Основные файлы | [Home](../../scripts/core/home.gd); [RoomLayout](../../scripts/house/room_layout.gd); [ProjectStorage](../../scripts/house/project_storage.gd); [Plan](../../scripts/house/plan.gd); [Openings](../../scripts/house/openings.gd); [Construction](../../scripts/house/construction.gd); [KitchenFinish](../../scripts/house/kitchen_finish.gd); [BathroomRefit](../../scripts/house/bathroom_refit.gd); [StudioUpgrade](../../scripts/house/studio_upgrade.gd) |
 | Публичные точки входа | Home.apply_item(); ProjectStorage.snapshot(), load_project(), save_project(), record_change(), undo(); RoomLayout.finish_room_move(), finish_room_resize(). |
-| Зависимости | WORLD, PLAYER, DJ, NPC, GRAPHICS — см. [индекс](../MODULES.md) |
+| Зависимости | WORLD, PLAYER, DJ, NPC, GRAPHICS, PERSISTENCE (`SavePaths`) — см. [индекс](../MODULES.md) |
 | Данные и сохранения | house.glb + assets/layout.json; assets/house/default_layout.json; user://radion_home.json; assets/house_lights.tscn. |
 | Ограничения | layout.json описывает узлы/каталог, default_layout.json — редакторскую расстановку. Изменение плана останавливает вечеринку через record_change(). |
 | Реализовано в коде | Перестановка и размер комнат/предметов, проёмы, undo, сохранение, интерьерные дополнения. |

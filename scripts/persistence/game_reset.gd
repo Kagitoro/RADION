@@ -8,8 +8,8 @@ static func progress_files() -> Array[String]:
 	var files: Array[String] = [ArrivalIntro.SAVE, MainMenu.CHECKPOINT, StreetShop.SAVE]
 	if WalkSession.active:
 		return files
-	var storage := preload("res://scripts/district_checkpoint.gd")
-	var persistence := preload("res://scripts/district_persistence.gd")
+	var storage := preload("res://scripts/persistence/district_checkpoint.gd")
+	var persistence := preload("res://scripts/persistence/district_persistence.gd")
 	files.append_array(storage.files(SavePaths.file(persistence.SOLO_FILE)))
 	return files
 

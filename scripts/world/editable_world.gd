@@ -7,7 +7,7 @@ const BASE_TRANSFORM := &"radion_base_transform"
 const BASE_VISIBLE := &"radion_base_visible"
 const ADDITION := &"radion_snapshot_addition"
 const ARCHIVED := &"radion_archived_target"
-const ObjectIndex := preload("res://scripts/world_object_index.gd")
+const ObjectIndex := preload("res://scripts/world/world_object_index.gd")
 
 static func object_index(home: Node) -> ObjectIndex:
 	if not home.has_meta(ObjectIndex.INDEX_META):

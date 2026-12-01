@@ -95,7 +95,7 @@ func enter_world() -> void:
 func bind_world(home: Node) -> void:
 	world = home
 	clock = 0.0
-	game_state = load("res://scripts/walk_game_state.gd").new(home)
+	game_state = load("res://scripts/multiplayer/walk_game_state.gd").new(home)
 
 func on_peer_connected(id: int) -> void:
 	var connection := multiplayer.multiplayer_peer as ENetMultiplayerPeer
@@ -445,7 +445,7 @@ func replicate_world() -> void:
 			else:
 				receive_section.rpc_id(id, PARTY_SECTION, party_state, state_tick)
 				receive_section.rpc_id(id, HOUSE_SECTION, house_state, state_tick)
-			receive_crowd.rpc_id(id, crowd[0], crowd[1], state_tick)
+			receive_crowd.rpc_id(id, crowd[0], crowd[1], crowd[2], state_tick)
 		elif previous_scope[0]:
 			receive_section.rpc_id(id, PARTY_SECTION, {}, state_tick)
 			receive_section.rpc_id(id, HOUSE_SECTION, {}, state_tick)
@@ -518,9 +518,9 @@ func receive_delivery(state: Array) -> void:
 		world.night_world.delivery.apply_network_state(state)
 
 @rpc("authority", "call_remote", "unreliable_ordered", 2)
-func receive_crowd(crowd_poses: PackedFloat32Array, speech: Dictionary, tick: int) -> void:
+func receive_crowd(crowd_poses: PackedFloat32Array, speech: Dictionary, fight: Dictionary, tick: int) -> void:
 	if active and is_instance_valid(world) and tick >= received_section_ticks.get(PARTY_SECTION, 0):
-		world.party.apply_crowd_snapshot(crowd_poses, speech)
+		world.party.apply_crowd_snapshot(crowd_poses, speech, fight)
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func receive_poses(snapshot: Dictionary) -> void:
@@ -539,7 +539,7 @@ func reconcile_avatars(snapshot: Dictionary) -> void:
 func ensure_avatar(id: int) -> void:
 	if actors.has(id) or not is_instance_valid(world):
 		return
-	var guest_script := load("res://scripts/party_guest.gd")
+	var guest_script := load("res://scripts/npc/party_guest.gd")
 	var actor: Node3D = guest_script.new(1 + id % 11, null, world.party.psx_assets)
 	actor.name = "WalkPlayer_%d" % id
 	world.add_child(actor)

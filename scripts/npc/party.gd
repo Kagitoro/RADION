@@ -231,9 +231,9 @@ func crowd_snapshot() -> Array:
 		poses.append_array([float(id), guest.position.x, guest.position.y, guest.position.z, guest.rotation.y, float(flags)])
 		if guest.speech.visible:
 			speech[id] = guest.speech.text
-	return [poses, speech]
+	return [poses, speech, events.fight_snapshot(false)]
 
-func apply_crowd_snapshot(poses: PackedFloat32Array, speech: Dictionary) -> void:
+func apply_crowd_snapshot(poses: PackedFloat32Array, speech: Dictionary, fight := {}) -> void:
 	var states := {}
 	for offset in range(0, poses.size(), 6):
 		var id := int(poses[offset])
@@ -259,8 +259,10 @@ func apply_crowd_snapshot(poses: PackedFloat32Array, speech: Dictionary) -> void
 		guest.speech.text = states[id][5]
 		guest.speech.visible = not guest.speech.text.is_empty()
 	replica_targets = states
+	events.apply_fight_snapshot(fight, guest_replicas)
 
 func update_guest_replicas(delta: float) -> void:
+	events.animate_fight_replicas(delta)
 	var blend := 1.0 - exp(-delta * 9.0)
 	for id in guest_replicas:
 		var guest: PartyGuest = guest_replicas[id]

@@ -100,7 +100,7 @@ func _ready() -> void:
 	openings.install_studio_windows()
 	for id in records:
 		apply_item(id)
-	preload("res://scripts/kitchen_finish.gd").fit_dining_set(self)
+	preload("res://scripts/house/kitchen_finish.gd").fit_dining_set(self)
 	bind_lights_to_fixtures()
 	scene_finish.sync_ceilings()
 	if WalkSession.active:
@@ -109,9 +109,9 @@ func _ready() -> void:
 		var loaded := storage.load_project(storage.SAVE_PATH, false)
 		if not loaded:
 			storage.load_project("res://assets/house/default_layout.json", false)
-	preload("res://scripts/studio_upgrade.gd").apply(self)
-	preload("res://scripts/kitchen_finish.gd").apply(self)
-	preload("res://scripts/bathroom_refit.gd").apply(self)
+	preload("res://scripts/house/studio_upgrade.gd").apply(self)
+	preload("res://scripts/house/kitchen_finish.gd").apply(self)
+	preload("res://scripts/house/bathroom_refit.gd").apply(self)
 	add_child(preload("res://map_additions.tscn").instantiate())
 	add_child(night_world)
 	night_world.setup()
@@ -131,7 +131,7 @@ func _ready() -> void:
 	night_world.build_delivery()
 	VisualQuality.plaster(scene_finish.paint)
 	VisualQuality.apply(self)
-	preload("res://scripts/editable_world.gd").apply(self)
+	preload("res://scripts/world/editable_world.gd").apply(self)
 	night_world.start_district_persistence()
 	if game_mode:
 		HouseOcclusion.build(self)

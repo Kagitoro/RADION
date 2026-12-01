@@ -2,10 +2,11 @@ class_name NightWorld
 extends Node3D
 
 const DAY_LENGTH := 20.0 * 60.0
-const DistrictRegistry := preload("res://scripts/district_registry.gd")
-const IndustrialDistrict := preload("res://scripts/industrial_district.gd")
-const DeliveryDistrict := preload("res://scripts/rooftop_delivery.gd")
-const SkylineTower := preload("res://scripts/skyline_tower.gd")
+const DistrictRegistry := preload("res://scripts/world/district_registry.gd")
+const IndustrialDistrict := preload("res://scripts/world/industrial_district.gd")
+const ResidentialDistrict := preload("res://scripts/world/residential_district.gd")
+const DeliveryDistrict := preload("res://scripts/transport/rooftop_delivery.gd")
+const SkylineTower := preload("res://scripts/transport/skyline_tower.gd")
 const CENTRAL := &"central"
 const INDUSTRIAL := &"industrial_south"
 const METRO := &"metro"
@@ -14,7 +15,7 @@ const HOUSE := &"house"
 
 var home: Home
 var district_registry := DistrictRegistry.new()
-const DistrictPersistence := preload("res://scripts/district_persistence.gd")
+const DistrictPersistence := preload("res://scripts/persistence/district_persistence.gd")
 var district_persistence: DistrictPersistence
 var initialized := false
 var street := Node3D.new()
@@ -25,12 +26,13 @@ var materials := {}
 var prop_models := {}
 var nightclub: Nightclub
 var shop: StreetShop
-const CityRetail := preload("res://scripts/city_retail.gd")
+const CityRetail := preload("res://scripts/economy/city_retail.gd")
 var retail: Array[Node3D] = []
 var subway: SubwayStation
 var district: NightDistrict
 var delivery: Node3D
 var industrial_district: Node3D
+var residential_district: Node3D
 var industrial_stream: RefCounted
 var day_elapsed := 0.0
 var daylight := 0.0
@@ -58,9 +60,10 @@ func setup() -> void:
 func build_delivery() -> void:
 	delivery = district_registry.initialize(SKYLINE)
 	industrial_district = district_registry.initialize(INDUSTRIAL)
+	residential_district = district_registry.initialize(ResidentialDistrict.ID)
 	var args := OS.get_cmdline_user_args()
 	if "--stream-industrial" in args and "--fully-loaded-world" not in args and "--export-editable-world" not in args:
-		industrial_stream = preload("res://scripts/industrial_stream.gd").new(self, industrial_district)
+		industrial_stream = preload("res://scripts/world/industrial_stream.gd").new(self, industrial_district)
 
 func create_delivery() -> Node3D:
 	var route := DeliveryDistrict.new()
@@ -78,11 +81,20 @@ func create_industrial() -> Node3D:
 	industrial.build()
 	return industrial
 
+func create_residential() -> Node3D:
+	var residential := ResidentialDistrict.new()
+	residential.name = "ResidentialNorth"
+	street.add_child(residential)
+	residential.build(self)
+	delivery.tower.connect_residential()
+	return residential
+
 func register_districts() -> void:
 	DistrictRegistry.bind_object(self, CENTRAL, &"world")
 	DistrictRegistry.bind_object(street, CENTRAL, &"street")
 	var north_gate := street.to_global(Vector3(-55.3, 0, -34.9))
 	var south_gate := street.to_global(Vector3(-55.3, 0, 33.9))
+	var residential_gate := street.to_global(ResidentialDistrict.ENTRANCE)
 	var stairs := SubwayStation.OPENING.get_center()
 	var metro_entry := street.to_global(Vector3(stairs.x, 0, stairs.y))
 	var central_bounds := NightDistrict.BOUNDS.expand(Vector2(0, 0))
@@ -107,10 +119,13 @@ func register_districts() -> void:
 	var tower_origin := SkylineTower.ORIGIN
 	var tower_bounds := Rect2(SkylineTower.COURT.position + Vector2(tower_origin.x, tower_origin.z), SkylineTower.COURT.size)
 	district_registry.register(SKYLINE, district_bounds(tower_bounds, -.25, SkylineTower.ROOF + 4.0),
-		street.to_global(tower_origin), [CENTRAL], {&"north_gate": north_gate,
+		street.to_global(tower_origin), [CENTRAL, ResidentialDistrict.ID], {&"north_gate": north_gate, &"residential_gate": residential_gate,
 			&"pickup_spawn": street.to_global(DeliveryDistrict.SPAWN)}, create_delivery)
 	district_registry.register(INDUSTRIAL, district_bounds(IndustrialDistrict.BOUNDS, -.25, 12),
 		south_gate, [CENTRAL], {&"south_gate": south_gate}, create_industrial)
+
+	district_registry.register(ResidentialDistrict.ID, district_bounds(ResidentialDistrict.BOUNDS, -.25, 13),
+		residential_gate, [SKYLINE], {&"skyline_gate": residential_gate}, create_residential)
 
 func district_bounds(bounds: Rect2, bottom: float, top: float) -> AABB:
 	return street.global_transform * AABB(Vector3(bounds.position.x, bottom, bounds.position.y),
@@ -240,6 +255,8 @@ func apply_daylight(amount: float) -> void:
 			minf(day_distance, NIGHT_DIRECTIONAL_SHADOW_DISTANCE), day_distance, amount)
 	if industrial_district != null:
 		industrial_district.set_daylight(amount)
+	if is_instance_valid(residential_district):
+		residential_district.set_daylight(amount)
 
 func build_street() -> void:
 	box(street,Vector3(-10,-.026,0),Vector3(7,.05,16),Color("#191c24"))

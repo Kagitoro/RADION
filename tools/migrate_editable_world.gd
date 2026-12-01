@@ -2,7 +2,7 @@ extends SceneTree
 ## Migrates an explicitly selected snapshot into a new file. The input stays read-only.
 ## Run with --export-editable-world so the live tree is the unedited matching reference.
 
-const Edit := preload("res://scripts/editable_world.gd")
+const Edit := preload("res://scripts/world/editable_world.gd")
 const MANIFEST := &"radion_manifest"
 const ARCHIVED := Edit.ARCHIVED
 

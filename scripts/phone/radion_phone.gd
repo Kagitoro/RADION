@@ -8,7 +8,7 @@ var body: VBoxContainer
 var map_view: Control
 var selected := -1
 var page := "home"
-const PhoneModel := preload("res://scripts/radion_phone_model.gd")
+const PhoneModel := preload("res://scripts/phone/radion_phone_model.gd")
 var apps: SubViewport
 var device: Node3D
 var hand: FPHand

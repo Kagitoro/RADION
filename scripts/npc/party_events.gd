@@ -26,6 +26,9 @@ var hit_counts := {}
 var fight_ending := 0.0
 var streams: Array[Dictionary] = []
 const SHOUTS := ["Ты охуел? Руки убрал!","Какого хуя ты толкаешься?!","Пошёл нахуй со своими понтами!","Не трогай меня, блядь!","Сейчас получишь, сука!"]
+const FIGHT_STATE_KEY := "object:house/event/party_fight"
+const FIGHT_STATE_VERSION := 1
+const KNOCKDOWN_DURATION := 2.3
 
 func _init(game_home: Home) -> void:
 	home = game_home
@@ -133,6 +136,8 @@ func _process(delta: float) -> void:
 			end_fight(false)
 		return
 	if not fighters.is_empty():
+		if not WalkSession.active and (home.night_game.menu.opened or home.night_game.intro.active):
+			return
 		update_fight(delta)
 		return
 	event_wait -= delta
@@ -141,7 +146,7 @@ func _process(delta: float) -> void:
 		start_fight()
 
 func start_fight(preferred: Node3D = null) -> bool:
-	if not fighters.is_empty() or not home.party.active:
+	if home.party.receiving_party_state() or not fighters.is_empty() or not home.party.active:
 		return false
 	for first in home.party.guests:
 		if first.leaving or not is_instance_valid(first.imported_model) or (preferred!=null and first!=preferred) or (is_instance_valid(first.partner) and first.partner!=home.player):
@@ -170,12 +175,156 @@ func start_fight(preferred: Node3D = null) -> bool:
 				person.imported_model.combat_swing = 0.0
 				person.imported_model.combat_guard = 0.0
 				person.imported_model.combat_recoil = 0.0
+				person.imported_model.combat_clock = 0.0
 				person.dancing = false
 				person.speech.text = tr(SHOUTS[0] if person==first else SHOUTS[3])
 				person.speech.show()
 			GameEvents.notify(tr("Гости сцепились! Подойди и нажми E, чтобы разнять."))
 			return true
 	return false
+
+func fight_snapshot(include_guest_pose := true) -> Dictionary:
+	if fighters.size() != 2:
+		return {}
+	var participants := []
+	for person in fighters:
+		if not is_instance_valid(person) or not person.has_meta("party_id") or not is_instance_valid(person.imported_model):
+			return {}
+		var rig := person.imported_model as GuestModel
+		var record := {
+			"id": person.get_meta("party_id"), "hits": hit_counts.get(person, 0),
+			"combat": rig.combat, "clock": rig.combat_clock, "swing": rig.combat_swing,
+			"style": rig.combat_style, "guard": rig.combat_guard, "recoil": rig.combat_recoil,
+			"side": rig.punch_side, "target": rig.combat_target, "knockdown": rig.knockdown_time,
+		}
+		if include_guest_pose:
+			record["pose"] = person.transform
+			record["speech"] = person.speech.text
+		participants.append(record)
+	return {
+		"version": FIGHT_STATE_VERSION, "participants": participants,
+		"time": fight_time, "next_hit": next_hit, "hit_index": hit_index, "ending": fight_ending,
+		"attacker": fighters.find(impact_attacker), "exchange_time": exchange_time,
+		"exchange_length": exchange_length, "impact_done": impact_done,
+	}
+
+func valid_fight_snapshot(state: Dictionary, require_guest_pose: bool) -> bool:
+	if state.get("version") != FIGHT_STATE_VERSION or not state.get("participants") is Array:
+		return false
+	var participants: Array = state.participants
+	if participants.size() != 2:
+		return false
+	for record in participants:
+		if not record is Dictionary or not record.get("id") is int or record.id < 0:
+			return false
+		if require_guest_pose and (not record.get("pose") is Transform3D or not record.pose.is_finite()
+				or not record.get("speech") is String):
+			return false
+		if not record.get("target") is Vector3 or not record.target.is_finite():
+			return false
+		if not record.get("side") in [0, 1] or not record.get("style") in [0, 1, 2]:
+			return false
+		if not record.get("hits") is int or not record.get("combat") is bool:
+			return false
+		for key in ["clock", "swing", "guard", "recoil", "knockdown"]:
+			if not record.get(key) is float or not is_finite(record[key]):
+				return false
+	for key in ["time", "next_hit", "ending", "exchange_time", "exchange_length"]:
+		if not state.get(key) is float or not is_finite(state[key]):
+			return false
+	return participants[0].id != participants[1].id and state.get("attacker") in [-1, 0, 1] \
+		and state.get("hit_index") is int and state.hit_index >= 0 and state.get("impact_done") is bool \
+		and state.exchange_length > 0.0
+
+func restore_fight(state: Dictionary) -> void:
+	if home.party.receiving_party_state() or not valid_fight_snapshot(state, true):
+		return
+	var party := home.party
+	if not fighters.is_empty():
+		end_fight(false)
+	party.end_conversation()
+	var guests_by_id := {}
+	for guest in party.guests:
+		if guest.has_meta("party_id"):
+			guests_by_id[guest.get_meta("party_id")] = guest
+	for record in state.participants:
+		var id: int = record.id
+		if not guests_by_id.has(id):
+			guests_by_id[id] = party.make_guest(id)
+		party.guest_serial = maxi(party.guest_serial, id + 1)
+		var guest: PartyGuest = guests_by_id[id]
+		guest.transform = record.pose
+		guest.follow(PackedVector3Array())
+		guest.leaving = false
+		guest.partner = null
+		guest.speech.text = record.speech
+		guest.speech.show()
+	party.active = true
+	if not party.has_walkable_area():
+		party.navigation_grid.rebuild_navigation()
+	apply_fight_snapshot(state, guests_by_id)
+
+func apply_fight_snapshot(state: Dictionary, guests_by_id: Dictionary) -> void:
+	var participants: Array[Node3D] = []
+	if valid_fight_snapshot(state, false):
+		for record in state.participants:
+			var guest = guests_by_id.get(record.id)
+			if not is_instance_valid(guest) or not is_instance_valid(guest.imported_model):
+				participants.clear()
+				break
+			participants.append(guest)
+	for person in fighters:
+		if is_instance_valid(person) and not participants.has(person):
+			person.fighting = false
+			person.imported_model.combat = false
+	fighters = participants
+	hit_counts.clear()
+	impact_attacker = null
+	impact_target = null
+	if fighters.is_empty():
+		fight_time = 0.0
+		fight_ending = 0.0
+		return
+	for index in range(2):
+		var guest := fighters[index] as PartyGuest
+		var record: Dictionary = state.participants[index]
+		var rig := guest.imported_model as GuestModel
+		guest.fighting = true
+		guest.dancing = false
+		rig.action_time = 0.0
+		rig.combat = record.combat
+		rig.combat_clock = record.clock
+		rig.combat_swing = record.swing
+		rig.combat_style = record.style
+		rig.combat_guard = record.guard
+		rig.combat_recoil = record.recoil
+		rig.punch_side = record.side
+		rig.combat_target = record.target
+		rig.knockdown_time = record.knockdown
+		if rig.knockdown_time > 0.0:
+			rig.pose(0.0, false, guest.speed, false, home.party.beat)
+			rig.animator.seek(maxf(0.0, KNOCKDOWN_DURATION - rig.knockdown_time), true)
+		hit_counts[guest] = record.hits
+	fight_time = state.time
+	next_hit = state.next_hit
+	hit_index = state.hit_index
+	fight_ending = state.ending
+	exchange_time = state.exchange_time
+	exchange_length = state.exchange_length
+	impact_done = state.impact_done
+	if state.attacker >= 0:
+		impact_attacker = fighters[state.attacker]
+		impact_target = fighters[1 - state.attacker]
+
+func animate_fight_replicas(delta: float) -> void:
+	if fight_ending > 0.0:
+		return
+	for person in fighters:
+		var rig := person.imported_model as GuestModel
+		rig.combat_clock += delta
+		rig.combat_recoil = move_toward(rig.combat_recoil, 0.0, delta * 3.7)
+		if person == impact_attacker:
+			rig.combat_swing = minf(1.0, rig.combat_swing + delta / exchange_length)
 
 func update_fight(delta: float) -> void:
 	if fighters.any(func(person): return not is_instance_valid(person) or person.leaving):
@@ -274,15 +423,18 @@ func land_punch() -> void:
 	hit_counts[impact_target] = int(hit_counts.get(impact_target,0))+1
 	impact_target.speech.text = tr(SHOUTS[(hit_index+2)%SHOUTS.size()])
 	if int(hit_counts[impact_target])>=4:
-		impact_target.imported_model.knockdown_time = 2.3
+		impact_target.imported_model.knockdown_time = KNOCKDOWN_DURATION
 		impact_target.imported_model.combat = false
 		impact_target.speech.text = tr("Всё, блядь, хватит!")
 		fight_ending = 1.6
 
 func near_fight() -> bool:
-	return fighters.any(func(person): return is_instance_valid(person) and person.global_position.distance_squared_to(home.player.global_position)<8.0)
+	return not home.party.receiving_party_state() and fighters.any(func(person):
+		return is_instance_valid(person) and person.global_position.distance_squared_to(home.player.global_position)<8.0)
 
 func end_fight(intervened: bool) -> void:
+	if home.party.receiving_party_state():
+		return
 	for person in fighters:
 		if not is_instance_valid(person):
 			continue

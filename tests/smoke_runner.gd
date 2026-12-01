@@ -38,7 +38,7 @@ func start_restart_check(errors: Array[String]) -> void:
 	ConfigFile.new().save(MainMenu.CHECKPOINT)
 	GameSettings.set_language("ru")
 	home.storage.save_project()
-	var storage := preload("res://scripts/district_checkpoint.gd")
+	var storage := preload("res://scripts/persistence/district_checkpoint.gd")
 	for path in storage.files(SavePaths.file("district_state_solo")):
 		var file := FileAccess.open(path, FileAccess.WRITE)
 		if file != null:

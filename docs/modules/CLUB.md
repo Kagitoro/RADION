@@ -5,7 +5,7 @@
 | Раздел | Контракт |
 | --- | --- |
 | Назначение | Клубная площадка, смена и начало карьеры. |
-| Основные файлы | scripts/nightclub.gd; club_shift.gd; samir_booking.gd; arrival_intro.gd |
+| Основные файлы | [Nightclub](../../scripts/club/nightclub.gd); [ClubShift](../../scripts/club/club_shift.gd); [SamirBooking](../../scripts/club/samir_booking.gd); [ArrivalIntro](../../scripts/arrival_intro.gd) |
 | Публичные точки входа | Nightclub.open_venue(), track_titles(), near_deck(); ClubShift.begin_event(), resolve(), assign_staff(); связка first_booking_complete() → StreetShop.pay_first_booking(). |
 | Зависимости | DJ, NPC, STORY, SHOPS, MULTIPLAYER — см. [индекс](../MODULES.md) |
 | Данные и сохранения | Balance, клубные ресурсы; story.cfg и supplies.cfg через владельцев STORY/SHOPS. |

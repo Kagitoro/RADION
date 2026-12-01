@@ -2,6 +2,18 @@ class_name HomeSmokeTest
 extends RefCounted
 ## House-editor checks: library, pick-up, resize, undo, save/load, room move, input map, pause.
 
+class DistrictActorFixture extends CharacterBody3D:
+	var progress := 0
+	var active := false
+
+	func capture_district_state() -> Dictionary:
+		return {"version": 1, "progress": progress, "active": active}
+
+	func restore_district_state(state: Dictionary) -> void:
+		if state.get("version") == 1:
+			progress = state.progress
+			active = state.active
+
 var home: Home
 
 func _init(target: Home) -> void:
@@ -13,6 +25,7 @@ func run(errors: Array[String]) -> void:
 		errors.append("Неполная сцена или библиотека")
 	check_house_lights(errors)
 	await check_district_contract(errors)
+	await check_residential_connection(errors)
 	check_district_persistence(errors)
 	var stove := ""
 	for id in home.originals:
@@ -103,7 +116,7 @@ func check_district_contract(errors: Array[String]) -> void:
 			errors.append("WORLD: пропал загруженный район " + String(id))
 	if registry.district_at(street.to_global(Vector3(-55.3, 0, 60))) != &"industrial_south":
 		errors.append("WORLD: глобальные границы промрайона не совпадают с картой")
-	var edit := preload("res://scripts/editable_world.gd")
+	var edit := preload("res://scripts/world/editable_world.gd")
 	var fixture := Node3D.new()
 	fixture.name = "WorldSmokeFixture"
 	fixture.position = Vector3(180, 0, 0)
@@ -120,12 +133,12 @@ func check_district_contract(errors: Array[String]) -> void:
 	var sibling := Node3D.new()
 	fixture.add_child(sibling)
 	fixture.move_child(sibling, 0)
-	var rebuilt := preload("res://scripts/world_object_index.gd").new()
+	var rebuilt := preload("res://scripts/world/world_object_index.gd").new()
 	rebuilt.build(home)
 	if (stable_id.is_empty() or edit.resolve(home, stable_id) != door
 			or edit.resolve(home, legacy_id) != door or legacy_before != door or rebuilt.by_node.get(door) != stable_id):
 		errors.append("WORLD: перестановка нарушила стабильную адресацию")
-	var door_sync := preload("res://scripts/walk_game_state.gd").new(home)
+	var door_sync := preload("res://scripts/multiplayer/walk_game_state.gd").new(home)
 	await check_station_snapshot(door_sync, errors)
 	var path := String(home.get_path_to(door))
 	if door_sync.door_address(door) != path or door_sync.resolve_door(path) != door:
@@ -133,7 +146,7 @@ func check_district_contract(errors: Array[String]) -> void:
 	door_sync.host_supports_door_ids = true
 	if door_sync.door_address(door) != stable_id or door_sync.resolve_door(stable_id) != door:
 		errors.append("MULTIPLAYER: стабильный адрес двери не разрешается")
-	var door_registry := preload("res://scripts/district_registry.gd").new()
+	var door_registry := preload("res://scripts/world/district_registry.gd").new()
 	door_registry.register(&"door_test", AABB(fixture.position - Vector3.ONE, Vector3.ONE * 2),
 		fixture.position, [], {}, func(): return fixture)
 	var scoped := door_sync.door_snapshot({&"door_test": true}, door_registry, 3.2)
@@ -184,7 +197,7 @@ func check_district_contract(errors: Array[String]) -> void:
 			errors.append("WORLD: дверь из снимка потеряла взаимодействие")
 		addition.free()
 	fixture.free()
-	var future := preload("res://scripts/district_registry.gd").new()
+	var future := preload("res://scripts/world/district_registry.gd").new()
 	var create_root := func() -> Node3D:
 		var root := Node3D.new()
 		home.add_child(root)
@@ -211,9 +224,40 @@ func check_district_contract(errors: Array[String]) -> void:
 		errors.append("WORLD: состояние района зависит от времени жизни корневого узла")
 	next_root.free()
 
+
+func check_residential_connection(errors: Array[String]) -> void:
+	var world := home.night_world
+	var registry := world.district_registry
+	var residential := &"residential_north"
+	var world_position := world.street.to_global(Vector3(-55.3, .05, -61))
+	var court_position := world.street.to_global(Vector3(-55.3, .05, -58))
+	var edit := preload("res://scripts/world/editable_world.gd")
+	var shell := edit.resolve(home, "object:residential_north/brick_mews_01")
+	if (registry.district_at(world_position) != residential or registry.district_at(court_position) != world.SKYLINE
+			or residential not in registry.districts[world.SKYLINE].neighbors
+			or world.SKYLINE not in registry.districts[residential].neighbors or not is_instance_valid(shell)):
+		errors.append("WORLD: потеряна связь жилого района или стабильный ID дома")
+		return
+	await home.get_tree().physics_frame
+	var space := home.get_world_3d().direct_space_state
+	for z in [-58.0, -59.28, -59.32, -61.0, -110.3, -168.0]:
+		var point := world.street.to_global(Vector3(-55.3, 0, z))
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(point + Vector3.UP, point - Vector3.UP, 1))
+		if hit.is_empty() or absf(hit.position.y - point.y) > .04:
+			errors.append("WORLD: нет проезжей поверхности жилого района у z=%s" % z)
+			break
+	var start := world.street.to_global(Vector3(-55.3, .60, -56))
+	var finish := world.street.to_global(Vector3(-55.3, .60, -64))
+	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(start, finish, 1)).is_empty():
+		errors.append("WORLD: северный проезд Skyline перекрыт")
+	var wall := world.street.to_global(Vector3(-70, 1.2, -76.5))
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(wall + Vector3.RIGHT * 8, wall, 1))
+	if hit.is_empty() or not shell.is_ancestor_of(hit.collider):
+		errors.append("WORLD: нет коллизии жилого здания")
+	print("RESIDENTIAL_CONNECTION road, boundaries and shell checked")
 func check_district_persistence(errors: Array[String]) -> void:
-	var persistence := preload("res://scripts/district_persistence.gd")
-	var storage := preload("res://scripts/district_checkpoint.gd")
+	var persistence := preload("res://scripts/persistence/district_persistence.gd")
+	var storage := preload("res://scripts/persistence/district_checkpoint.gd")
 	var world := home.night_world
 	var path := SavePaths.file("district_smoke")
 	var state := persistence.new(world, false, path)
@@ -256,6 +300,7 @@ func check_district_persistence(errors: Array[String]) -> void:
 	if not door.opened or persistence.new(world, true, path).checkpoint() != ERR_UNAUTHORIZED:
 		errors.append("WORLD: резервное поколение или проверка владельца не сработали")
 	door.free()
+	check_district_actors(state, position, errors)
 	for id in stock:
 		world.district_registry.store_state(id, stock[id])
 	state.restore()
@@ -264,6 +309,46 @@ func check_district_persistence(errors: Array[String]) -> void:
 			DirAccess.remove_absolute(file)
 	print("DISTRICT_PERSISTENCE 20 recreations and checkpoint recovery")
 
+
+func check_district_actors(state: RefCounted, position: Vector3, errors: Array[String]) -> void:
+	var district := home.night_world.INDUSTRIAL
+	var parent := Node3D.new()
+	home.add_child(parent)
+	var spawn_npc := func() -> Node3D: return DistrictActorFixture.new()
+	var spawn_event := func() -> Node3D:
+		var event := DistrictActorFixture.new()
+		event.add_to_group("district_active_event")
+		return event
+	var npc = state.register_actor(district, &"smoke_npc", parent, spawn_npc)
+	var event = state.register_actor(district, &"smoke_event", parent, spawn_event)
+	if npc == null or event == null:
+		errors.append("WORLD: не зарегистрированы NPC и активное событие")
+		parent.free()
+		return
+	npc.global_position = position
+	event.global_position = position + Vector3.RIGHT
+	npc.progress = 12
+	event.progress = 7
+	event.active = true
+	var captured: bool = state.capture_stream_actors(parent) and state.checkpoint() == OK
+	npc.free()
+	event.free()
+	state.restore_stream_actors(parent)
+	npc = parent.get_child(0) if parent.get_child_count() == 2 else null
+	event = parent.get_child(1) if parent.get_child_count() == 2 else null
+	if (not captured or npc == null or event == null or npc.progress != 12 or event.progress != 7
+			or not event.active or not npc.global_position.is_equal_approx(position)
+			or not event.global_position.is_equal_approx(position + Vector3.RIGHT)):
+		errors.append("WORLD: не восстановилось состояние NPC или активного события")
+	else:
+		npc.progress = -1
+		event.active = false
+		state.start()
+		if npc.progress != 12 or not event.active:
+			errors.append("WORLD: NPC или событие не восстановились из контрольной точки")
+		else:
+			print("DISTRICT_ACTORS NPC and active event restored from memory and checkpoint")
+	parent.free()
 func check_station_snapshot(sync: RefCounted, errors: Array[String]) -> void:
 	var station = home.night_game.dj
 	var original: Dictionary = sync.station_snapshot(station, false)

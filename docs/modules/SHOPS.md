@@ -5,7 +5,7 @@
 | Раздел | Контракт |
 | --- | --- |
 | Назначение | Магазины, деньги, запасы и покупки. |
-| Основные файлы | scripts/street_shop.gd; city_retail.gd; balance.gd; kitchen_fridge.gd |
+| Основные файлы | [StreetShop](../../scripts/economy/street_shop.gd); [CityRetail](../../scripts/economy/city_retail.gd); [Balance](../../scripts/economy/balance.gd); [KitchenFridge](../../scripts/house/kitchen_fridge.gd) |
 | Публичные точки входа | StreetShop.buy(), save_stock(), load_stock(), pay_first_booking(); CityRetail.can_interact(), open(), close(), buy(), owns(); Party.take(). |
 | Зависимости | WORLD, PLAYER, UI, STORY, CLUB — см. [индекс](../MODULES.md) |
 | Данные и сохранения | user://late_set_supplies.cfg; StreetShop.ITEMS, CityRetail каталоги; Balance. |

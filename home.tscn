@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://dpigvury3vtai"]
 
-[ext_resource type="Script" uid="uid://bom8nact7awvu" path="res://scripts/home.gd" id="1"]
+[ext_resource type="Script" uid="uid://bom8nact7awvu" path="res://scripts/core/home.gd" id="1"]
 [ext_resource type="PackedScene" uid="uid://v81rok7si6kt" path="res://assets/house.glb" id="2"]
 
 [node name="RADIONHome" type="Node3D" unique_id=1172049457]

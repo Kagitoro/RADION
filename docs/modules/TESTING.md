@@ -5,7 +5,7 @@
 | Раздел | Контракт |
 | --- | --- |
 | Назначение | Общие проверки, воспроизведение регрессий и доказательства. |
-| Основные файлы | tests/smoke_runner.gd; home_smoke_test.gd; gameplay_smoke_test.gd; visual_tour.gd; error_collector.gd; scripts/save_paths.gd |
+| Основные файлы | tests/smoke_runner.gd; home_smoke_test.gd; gameplay_smoke_test.gd; [persistence_migration_test](../../tests/persistence_migration_test.gd); [world_migration_audit](../../tests/world_migration_audit.gd); [world_migration_drive](../../tests/world_migration_drive.gd); visual_tour.gd; error_collector.gd; [SavePaths](../../scripts/persistence/save_paths.gd) |
 | Публичные точки входа | SmokeRunner.run(), run_visual(); VisualTour.run(); SavePaths.file(), is_test_run(), clear_test_files(). |
 | Зависимости | Затронутый модуль; Home как обычная точка запуска — см. [индекс](../MODULES.md) |
 | Данные и сохранения | user://smoke_test/ для --smoke, --visual-smoke, --visual-tour*; docs/TASKS.md для багов. |

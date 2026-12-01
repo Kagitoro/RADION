@@ -3,7 +3,7 @@ extends RefCounted
 const CLUB_TRACK = preload("res://assets/party/DJ Dance.mp3")
 
 var home: Node
-const EditableWorld := preload("res://scripts/editable_world.gd")
+const EditableWorld := preload("res://scripts/world/editable_world.gd")
 var doors := {}
 var doors_by_id := {}
 var door_ids := {}

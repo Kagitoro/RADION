@@ -8,7 +8,7 @@ const SPAWN := Vector3(-53.99,.035,-41.65)
 const CARGO_SIZE := Vector3(.68,.57,.64)
 const BRAKE := 18.0
 const VEHICLE_BARRIER := 1 << 11
-const CABIN = preload("res://scripts/pickup_cabin.gd")
+const CABIN = preload("res://scripts/transport/pickup_cabin.gd")
 const SEAT_TARGET := 20
 const DOORS := [
 	Vector3(.94,1.36,1.82), Vector3(-.94,1.36,1.82),
@@ -46,7 +46,7 @@ var received := false
 func build(city: NightWorld) -> void:
 	world = city
 	name = "RooftopDelivery"
-	tower = preload("res://scripts/skyline_tower.gd").new()
+	tower = preload("res://scripts/transport/skyline_tower.gd").new()
 	add_child(tower)
 	tower.build(world)
 	add_child(truck)

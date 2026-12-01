@@ -231,9 +231,7 @@ func check_house_party() -> void:
 	expect(party.panel.visible and not party.status.text.is_empty(), "Вечеринка: панель статуса пуста")
 	var guest := party.guests[0]
 	var grid := party.navigation_grid
-	var second := PartyGuest.new(21,null,party.psx_assets)
-	party.crowd.add_child(second)
-	party.guests.append(second)
+	var second := party.make_guest(21)
 	second.position = grid.cells[grid.entrance]
 	party.invite_to_dance(guest)
 	party.invite_to_dance(second)
@@ -273,8 +271,49 @@ func check_fight(first: PartyGuest, second: PartyGuest) -> void:
 	await wait(4.5)
 	expect(events.hit_index>=4 and not events.hit_counts.is_empty(), "Драка: нет нескольких атак и попаданий")
 	expect(first.position.distance_to(start)>.04, "Драка: NPC стоят на одном месте")
+	var snapshot: Dictionary = events.fight_snapshot()
+	var world := home.night_world
+	var path := SavePaths.file("combat_smoke")
+	var storage := preload("res://scripts/persistence/district_checkpoint.gd")
+	for file in storage.files(path):
+		if FileAccess.file_exists(file):
+			DirAccess.remove_absolute(file)
+	var persistence := preload("res://scripts/persistence/district_persistence.gd")
+	var state := persistence.new(world, false, path)
+	var stream := world.industrial_stream
+	if stream != null:
+		if stream.phase != stream.Phase.RESIDENT:
+			stream.begin_build()
+			while stream.phase == stream.Phase.BUILDING:
+				stream.build_step()
+		world.district_persistence = state
+		stream.unload()
+		var stored: Dictionary = world.district_registry.state_for(world.HOUSE).get("data", {})
+		expect(stream.phase == stream.Phase.DORMANT and not snapshot.is_empty()
+				and stored.get(PartyEvents.FIGHT_STATE_KEY) == snapshot,
+				"Драка: выгрузка промрайона не зафиксировала активное событие в реестре")
+		events.end_fight(false)
+		stream.begin_build()
+		while stream.phase == stream.Phase.BUILDING:
+			stream.build_step()
+		state.restore()
+		expect(events.fight_snapshot() == snapshot, "Драка: восстановление из реестра после подгрузки не удалось")
+		world.district_persistence = null
+		print("DISTRICT_COMBAT district unload/rebuild and resident fight recovery")
+	expect(state.checkpoint() == OK and not snapshot.is_empty(), "Драка: запись активного события не удалась")
+	events.end_fight(false)
+	first.position += Vector3.UP
+	second.position += Vector3.UP
+	persistence.new(world, false, path).start()
+	expect(events.fight_snapshot() == snapshot and events.fighters == [first, second],
+			"Драка: контрольная точка не восстановила попадания, позы и фазу")
 	events.end_fight(true)
 	expect(events.fighters.is_empty() and not first.fighting and not second.fighting, "Драка: вмешательство не прекращает бой")
+	expect(state.checkpoint() == OK and not state.disk.load_checkpoint()[world.HOUSE].has(PartyEvents.FIGHT_STATE_KEY),
+			"Драка: завершённое событие осталось в контрольной точке")
+	for file in storage.files(path):
+		if FileAccess.file_exists(file):
+			DirAccess.remove_absolute(file)
 
 func check_night_shop() -> void:
 	var shop := home.shop

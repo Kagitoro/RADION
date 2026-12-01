@@ -114,6 +114,17 @@ func run() -> void:
 		await snap("street-out")
 		home.player.move_to(door+Vector3(-10,1.64,6),door+Vector3(-20,1.4,-2))
 		await snap("street-club")
+	if wants("world"):
+		var street := home.night_world.street
+		for shot in [
+			["industrial", Vector3(-55.3, 1.64, 52), Vector3(-55.3, 1.2, 70)],
+			["skyline", Vector3(-55.3, 1.64, -40), Vector3(-55.3, 1.2, -53)],
+			["residential", Vector3(-55.3, 1.64, -77), Vector3(-55.3, 1.2, -110)],
+			["metro", Vector3(-46, SubwayStation.PLATFORM_Y + 1.64, 10),
+				Vector3(-46, SubwayStation.PLATFORM_Y + 1.2, 17)],
+		]:
+			home.player.move_to(street.to_global(shot[1]), street.to_global(shot[2]))
+			await snap("world-%s" % shot[0])
 	if wants("shop"):
 		var shop := home.shop
 		home.player.move_to(shop.to_global(Vector3(0,1.64,5.5)),shop.to_global(Vector3(0,1.3,0)))

@@ -14,6 +14,8 @@ const DECK := Color("#64574e")
 var world: NightWorld
 var stage_player := AudioStreamPlayer3D.new()
 var stage_switch: Vector3
+var north_wall: MeshInstance3D
+var north_wall_body: StaticBody3D
 
 func build(city: NightWorld) -> void:
 	world = city
@@ -45,13 +47,32 @@ func build_court() -> void:
 		cube(Vector3(12.7, .036, 10.8 - index * 2.5), Vector3(.08, .012, 1.12), BRASS)
 	for side in [-1.0, 1.0]:
 		cube(Vector3(5 + side * 13, .52, -.4), Vector3(.18, 1.0, 24), STEEL, true)
-	cube(Vector3(5, .52, -12.3), Vector3(26, 1.0, .18), STEEL, true)
+	north_wall = world.box(self, Vector3(5, .52, -12.3), Vector3(26, 1.0, .18), STEEL, true)
+	north_wall_body = get_child(-1) as StaticBody3D
 	for span in [Vector2(-8, 8.72), Vector2(16.66, 18)]:
 		cube(Vector3((span.x + span.y) / 2, .52, 12), Vector3(span.y - span.x, 1.0, .18), STEEL, true)
 	for at_light in [Vector3(8.8, 2.7, 8), Vector3(17.4, 2.7, -6.9)]:
 		cube(at_light - Vector3.UP * 1.35, Vector3(.15, 2.7, .15), STEEL)
 		world.point_light(self, at_light, CYAN, 1.25, 8)
 
+func connect_residential() -> void:
+	# Keep the original mesh and body addressable by the editable snapshot.
+	var gateway := Node3D.new()
+	gateway.name = "ResidentialGateway"
+	add_child(gateway)
+	world.DistrictRegistry.bind_object(gateway, world.SKYLINE, &"residential_gateway")
+	for span in [Vector2(-8, 6.4), Vector2(17.55, 18)]:
+		world.box(gateway, Vector3((span.x+span.y)*.5, .52, -12.3),
+			Vector3(span.y-span.x, 1.0, .18), STEEL, true)
+	disable_original_north_wall.call_deferred()
+
+func disable_original_north_wall() -> void:
+	var edit := preload("res://scripts/world/editable_world.gd")
+	var index := edit.object_index(world.home)
+	if is_instance_valid(north_wall) and not index.baselines.has(north_wall):
+		north_wall.hide()
+	if is_instance_valid(north_wall_body) and not index.baselines.has(north_wall_body):
+		north_wall_body.collision_layer = 0
 func build_shell() -> void:
 	cube(Vector3(0, ROOF / 2, -9), Vector3(16, ROOF, .28), STONE, true)
 	for side in [-1.0, 1.0]:

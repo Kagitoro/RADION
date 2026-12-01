@@ -1,16 +1,18 @@
 extends RefCounted
 ## The durable snapshot contains only values. Runtime nodes are discovered per capture/restore.
 
-const Edit := preload("res://scripts/editable_world.gd")
-const Checkpoint := preload("res://scripts/district_checkpoint.gd")
+const Edit := preload("res://scripts/world/editable_world.gd")
+const Checkpoint := preload("res://scripts/persistence/district_checkpoint.gd")
 const SOLO_FILE := "district_state_solo"
 const HOST_FILE := "district_state_host"
+const ACTOR_STATE_VERSION := 1
 
 var world: Node
 var host_profile: bool
 var disk: RefCounted
 var saved := {}
 var elapsed := 0.0
+var actors := {}
 
 func _init(city: Node, hosting: bool, base_path: String) -> void:
 	world = city
@@ -80,6 +82,15 @@ func capture() -> Dictionary:
 	var delivery = world.delivery
 	if is_instance_valid(delivery):
 		capture_equipment(data, delivery)
+	var fight: Dictionary = world.home.party.events.fight_snapshot()
+	if fight.is_empty():
+		data[world.HOUSE].erase(PartyEvents.FIGHT_STATE_KEY)
+	else:
+		data[world.HOUSE][PartyEvents.FIGHT_STATE_KEY] = fight
+	for actor in actors.values():
+		var record := actor_record(actor)
+		if not record.is_empty():
+			data[actor.district][actor.id] = record
 	for id in data:
 		registry.store_state(id, data[id])
 	return data
@@ -124,7 +135,13 @@ func restore() -> void:
 	if not can_write():
 		return
 	restore_doors()
+	for actor in actors.values():
+		apply_actor(actor)
 	var registry = world.district_registry
+	var house: Dictionary = registry.state_for(world.HOUSE).get("data", {})
+	var fight = house.get(PartyEvents.FIGHT_STATE_KEY)
+	if fight is Dictionary:
+		world.home.party.events.restore_fight(fight)
 	var delivery = world.delivery
 	if not is_instance_valid(delivery):
 		return
@@ -165,3 +182,109 @@ func restore_equipment(state: Dictionary) -> void:
 func valid_pose(value: Variant) -> bool:
 	return (value is Transform3D and value.is_finite() and absf(value.basis.determinant()) > .001
 		and not world.district_registry.district_at(value.origin).is_empty())
+
+## Factories create a detached actor with capture_district_state / restore_district_state.
+## The actor owns its internal lifecycle and versions its payload independently.
+func register_actor(district: StringName, key: StringName, parent: Node3D, factory: Callable) -> Node3D:
+	if not can_write() or key.is_empty() or not factory.is_valid() or not is_instance_valid(parent):
+		return null
+	var registry = world.district_registry
+	var id := "object:%s/actor/%s" % [district, key]
+	if not registry.districts.has(district) or actors.has(id):
+		return null
+	var actor := {"id": id, "key": key, "district": district, "parent": parent, "factory": factory, "node": null}
+	if not mount_actor(actor):
+		return null
+	actors[id] = actor
+	return actor.node
+
+func mount_actor(actor: Dictionary) -> bool:
+	if not is_instance_valid(actor.parent) or not actor.factory.is_valid():
+		return false
+	var node = actor.factory.call()
+	if not node is Node or node.get_parent() != null:
+		return false
+	if not node is Node3D or not node.has_method("capture_district_state") or not node.has_method("restore_district_state"):
+		node.free()
+		return false
+	world.district_registry.bind_object(node, actor.district, StringName("actor/" + String(actor.key)))
+	actor.node = node
+	actor.parent.add_child(node)
+	apply_actor(actor)
+	return true
+
+func apply_actor(actor: Dictionary) -> void:
+	if not is_instance_valid(actor.node):
+		return
+	var data: Dictionary = world.district_registry.state_for(actor.district).get("data", {})
+	var record = data.get(actor.id)
+	if (record is Dictionary and record.get("version") == ACTOR_STATE_VERSION and valid_pose(record.get("pose"))
+			and world.district_registry.district_at(record.pose.origin) == actor.district
+			and record.get("payload") is Dictionary and value_payload(record.payload)):
+		actor.node.global_transform = record.pose
+		actor.node.restore_district_state(record.payload.duplicate(true))
+
+func actor_record(actor: Dictionary) -> Dictionary:
+	var node = actor.node
+	if (not is_instance_valid(node) or not node.is_inside_tree() or not node.global_transform.is_finite()
+			or absf(node.global_basis.determinant()) <= .001):
+		return {}
+	if world.district_registry.district_at(node.global_position) != actor.district:
+		return {}
+	var payload = node.capture_district_state()
+	if not payload is Dictionary or not value_payload(payload):
+		return {}
+	return {"version": ACTOR_STATE_VERSION, "pose": node.global_transform, "payload": payload.duplicate(true)}
+
+func value_payload(value: Variant, depth := 0) -> bool:
+	if depth > 16:
+		return false
+	match typeof(value):
+		TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_STRING, TYPE_STRING_NAME:
+			return true
+		TYPE_FLOAT:
+			return is_finite(value)
+		TYPE_ARRAY:
+			for item in value:
+				if not value_payload(item, depth + 1):
+					return false
+		TYPE_DICTIONARY:
+			for key in value:
+				if typeof(key) not in [TYPE_STRING, TYPE_STRING_NAME] or not value_payload(value[key], depth + 1):
+					return false
+		_:
+			return false
+	return true
+
+func owns_stream_actor(node: Node, parent: Node) -> bool:
+	for actor in actors.values():
+		if actor.parent == parent and is_instance_valid(actor.node):
+			if actor.node == node or actor.node.is_ancestor_of(node):
+				return true
+	return false
+
+func capture_stream_actors(parent: Node) -> bool:
+	var records := {}
+	for actor in actors.values():
+		if actor.parent != parent:
+			continue
+		if not can_write():
+			return false
+		var record := actor_record(actor)
+		if record.is_empty():
+			return false
+		records[actor.id] = record
+	for id in records:
+		var district: StringName = actors[id].district
+		var data: Dictionary = world.district_registry.state_for(district).get("data", {})
+		data[id] = records[id]
+		world.district_registry.store_state(district, data)
+	return true
+
+func restore_stream_actors(parent: Node) -> void:
+	if not can_write():
+		return
+	for actor in actors.values():
+		if actor.parent == parent and (not is_instance_valid(actor.node) or actor.node.get_parent() != parent):
+			if not mount_actor(actor):
+				push_error("Could not recreate district actor " + actor.id)

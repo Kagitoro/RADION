@@ -2,7 +2,7 @@ extends RefCounted
 ## Identity is assigned while the base world is still unedited and before simulation.
 ## Authored IDs take precedence over fingerprints used to adopt the original editor snapshot.
 
-const Registry := preload("res://scripts/district_registry.gd")
+const Registry := preload("res://scripts/world/district_registry.gd")
 const INDEX_META := &"radion_world_object_index"
 
 var by_node := {}

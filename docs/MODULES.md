@@ -4,18 +4,20 @@
 
 | ID | Модуль | Когда читать |
 | --- | --- | --- |
-| WORLD | [World & Global Map](modules/WORLD.md) | Сборка города, улиц и метро. |
-| HOUSE | [House & Interiors](modules/HOUSE.md) | Дом, планировка, проёмы и редактор интерьера. |
-| PLAYER | [Player & Interaction](modules/PLAYER.md) | Движение, камера, взаимодействия и локальные действия. |
-| DJ | [DJ & Audio](modules/DJ.md) | Общее управление деками и игровым звуком. |
-| NPC | [NPC & Parties](modules/NPC.md) | Домашняя толпа, настроение, разговоры и ситуации. |
-| CLUB | [Nightclub & Career](modules/CLUB.md) | Клубная площадка, смена и начало карьеры. |
-| TRANSPORT | [Transport & Rooftop](modules/TRANSPORT.md) | Игровой грузовик, груз, трафик и башня. |
-| SHOPS | [Shops & Economy](modules/SHOPS.md) | Магазины, деньги, запасы и покупки. |
-| MULTIPLAYER | [Multiplayer](modules/MULTIPLAYER.md) | Сессия ENet, права и репликация мира. |
-| MODELS | [Models & Animations](modules/MODELS.md) | Импорт, риги, позы тела и FP-анимации. |
+| CORE | [Каталог](../scripts/core/), [контракт](modules/CORE.md), [Home](../scripts/core/home.gd) | Запуск сцены, общее состояние, ввод, меню и настройки. |
+| WORLD | [Каталог](../scripts/world/), [контракт](modules/WORLD.md), [NightWorld](../scripts/world/night_world.gd) | Сборка города, улиц и метро. |
+| HOUSE | [Каталог](../scripts/house/), [контракт](modules/HOUSE.md), [планировка](../scripts/house/room_layout.gd) | Дом, планировка, проёмы и редактор интерьера. |
+| PERSISTENCE | [Каталог](../scripts/persistence/), [контракт](modules/PERSISTENCE.md), [контрольная точка](../scripts/persistence/district_checkpoint.gd) | Пути сохранений, сброс прогресса и состояние районов. |
+| PLAYER | [Каталог](../scripts/player/), [контракт](modules/PLAYER.md), [Player](../scripts/player/player.gd) | Движение, камера, взаимодействия и локальные действия. |
+| DJ | [Каталог](../scripts/dj/), [контракт](modules/DJ.md), [DJStation](../scripts/dj/dj_station.gd) | Общее управление деками и игровым звуком. |
+| NPC | [Каталог](../scripts/npc/), [контракт](modules/NPC.md), [Party](../scripts/npc/party.gd) | Домашняя толпа, настроение, разговоры и ситуации. |
+| CLUB | [Каталог](../scripts/club/), [контракт](modules/CLUB.md), [Nightclub](../scripts/club/nightclub.gd) | Клубная площадка, смена и начало карьеры. |
+| TRANSPORT | [Каталог](../scripts/transport/), [контракт](modules/TRANSPORT.md), [RooftopDelivery](../scripts/transport/rooftop_delivery.gd) | Игровой грузовик, груз, трафик и башня. |
+| SHOPS | [Каталог экономики](../scripts/economy/), [контракт](modules/SHOPS.md), [магазин](../scripts/economy/street_shop.gd) | Магазины, деньги, запасы и покупки. |
+| MULTIPLAYER | [Каталог](../scripts/multiplayer/), [контракт](modules/MULTIPLAYER.md), [WalkSession](../scripts/multiplayer/walk_session.gd) | Сессия ENet, права и репликация мира. |
+| MODELS | [Каталог](../scripts/models/), [контракт](modules/MODELS.md), [GuestModel](../scripts/models/guest_model.gd) | Импорт, риги, позы тела и FP-анимации. |
 | UI | [UI](modules/UI.md) | HUD, меню, инвентарь и локализация. |
-| PHONE | [Phone System](modules/PHONE.md) | Игровой телефон, его приложения, модель и экран в интро. |
+| PHONE | [Каталог](../scripts/phone/), [контракт](modules/PHONE.md), [игровой телефон](../scripts/phone/radion_phone.gd) | Игровой телефон, его приложения, модель и экран в интро. |
 | STORY | [Story & Quests](modules/STORY.md) | Вступление, сообщения и первое клубное выступление. |
 | GRAPHICS | [Graphics & Optimization](modules/GRAPHICS.md) | Общий визуальный стиль, свет, зеркало и стоимость кадра. |
 | TESTING | [Testing & Bugs](modules/TESTING.md) | Общие проверки, воспроизведение регрессий и доказательства. |

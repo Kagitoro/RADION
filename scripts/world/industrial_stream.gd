@@ -1,7 +1,7 @@
 extends RefCounted
 ## Opt-in streaming of inert industrial parcels. The street and gameplay owners stay resident.
 
-const Edit := preload("res://scripts/editable_world.gd")
+const Edit := preload("res://scripts/world/editable_world.gd")
 const LOAD_DISTANCE := 40.0
 const UNLOAD_DISTANCE := 57.0
 const SAFETY_DISTANCE := 14.0
@@ -98,18 +98,26 @@ func has_unload_blockers() -> bool:
 			return true
 	for child in district.find_children("*", "", true, false):
 		if (child.has_meta(Edit.ADDITION) or child.is_in_group("map_doors")
-				or child is PartyGuest or child is CharacterBody3D or child.is_in_group("district_active_event")):
+				or ((child is PartyGuest or child is CharacterBody3D or child.is_in_group("district_active_event"))
+					and not owns_actor(child))):
 			return true
 	for event in world.get_tree().get_nodes_in_group("district_active_event"):
-		if event is Node3D and world.district_registry.district_at(event.global_position) == world.INDUSTRIAL:
+		if (event is Node3D and world.district_registry.district_at(event.global_position) == world.INDUSTRIAL
+				and not owns_actor(event)):
 			return true
 	return false
+
+func owns_actor(node: Node) -> bool:
+	return world.district_persistence != null and world.district_persistence.owns_stream_actor(node, district)
 
 func unload() -> void:
 	if has_unload_blockers():
 		pinned = true
 		return
 	if world.district_persistence != null:
+		if not world.district_persistence.capture_stream_actors(district):
+			pinned = true
+			return
 		world.district_persistence.capture()
 	for slot in range(district.frontage_count, district.get_child_count()):
 		index.unbind_branch(district.get_child(slot))
@@ -160,6 +168,7 @@ func build_step() -> void:
 		index.index_children(district, index.by_node[district])
 		if world.district_persistence != null:
 			world.district_persistence.restore_doors(world.INDUSTRIAL)
+			world.district_persistence.restore_stream_actors(district)
 		plan = null
 		parcels = []
 		phase = Phase.RESIDENT

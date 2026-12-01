@@ -5,7 +5,7 @@
 | Раздел | Контракт |
 | --- | --- |
 | Назначение | Игровой грузовик, груз, трафик и башня. |
-| Основные файлы | scripts/rooftop_delivery.gd; pickup_cabin.gd; city_traffic_car.gd; skyline_tower.gd |
+| Основные файлы | [RooftopDelivery](../../scripts/transport/rooftop_delivery.gd); [PickupCabin](../../scripts/transport/pickup_cabin.gd); [CityTrafficCar](../../scripts/transport/city_traffic_car.gd); [SkylineTower](../../scripts/transport/skyline_tower.gd) |
 | Публичные точки входа | RooftopDelivery.interact(), request_seat(), change_seat(), release_peer(), place_held(), network_state(), apply_network_state(); SkylineTower.toggle_soundcheck(). |
 | Зависимости | WORLD, PLAYER, MODELS, DJ, MULTIPLAYER — см. [индекс](../MODULES.md) |
 | Данные и сохранения | assets/city/traffic, assets/venue; места/груз и транспортный snapshot в памяти. |

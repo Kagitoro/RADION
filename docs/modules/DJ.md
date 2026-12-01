@@ -5,7 +5,7 @@
 | Раздел | Контракт |
 | --- | --- |
 | Назначение | Общее управление деками и игровым звуком. |
-| Основные файлы | scripts/deck_host.gd; dj_station.gd; dj/dj_library.gd; deck_scope.gd; fx/fp_sounds.gd; player.gd |
+| Основные файлы | [DeckHost](../../scripts/dj/deck_host.gd); [DJStation](../../scripts/dj/dj_station.gd); [DJLibrary](../../scripts/dj/dj_library.gd); [DeckScope](../../scripts/dj/deck_scope.gd); [DeckCrate](../../scripts/dj/deck_crate.gd); [SpeakerBox](../../scripts/dj/speaker_box.gd); [FPSounds](../../scripts/fx/fp_sounds.gd); [Player](../../scripts/player/player.gd) |
 | Публичные точки входа | DeckHost: deck, laptop, music[2], music_bus, music_gain; track_titles(), track_bpm(), near_deck(), laptop_screen(), box(), cylinder(). DJStation.open(), close(), load_file(), toggle_deck(), seek(), set_eq(), set_filter(), apply_mix(). |
 | Зависимости | NPC, CLUB, UI, MULTIPLAYER — см. [индекс](../MODULES.md) |
 | Данные и сохранения | assets/party и клубные треки; внешние MP3/WAV/OGG; user://dj_library.cfg; AudioServer-шины. |

@@ -5,7 +5,7 @@
 | Раздел | Контракт |
 | --- | --- |
 | Назначение | HUD, меню, инвентарь и локализация. Игровой телефон описан в [PHONE](PHONE.md). |
-| Основные файлы | scripts/night_game.gd; hud.gd; ui/*; locale/* |
+| Основные файлы | [NightGame](../../scripts/core/night_game.gd); [HUD](../../scripts/hud.gd); [ui](../../ui/); [locale](../../locale/) |
 | Публичные точки входа | Home.set_modal(), set_overlay(); BackpackPanel.open(), close(); GameSettings.set_language(); GameEvents.notify(), refresh_hud(). |
 | Зависимости | PLAYER, DJ, STORY, SHOPS, MULTIPLAYER, PHONE — см. [индекс](../MODULES.md) |
 | Данные и сохранения | ui/theme.tres, UIKit; settings.cfg. |

@@ -5,7 +5,7 @@
 | Раздел | Контракт |
 | --- | --- |
 | Назначение | Вступление, сообщения и первое клубное выступление. |
-| Основные файлы | scripts/arrival_intro.gd; arrival_cabin.gd; arrival_phone_ui.gd; samir_booking.gd; main_menu.gd |
+| Основные файлы | [ArrivalIntro](../../scripts/arrival_intro.gd); [ArrivalCabin](../../scripts/arrival_cabin.gd); [ArrivalPhoneUI](../../scripts/phone/arrival_phone_ui.gd); [SamirBooking](../../scripts/club/samir_booking.gd); [MainMenu](../../scripts/core/main_menu.gd) |
 | Публичные точки входа | ArrivalIntro.save_story(), update_objective(); SamirBooking.start(), advance(), finish(); MainMenu.save_checkpoint(); GameReset.progress_files(), restart(). |
 | Зависимости | UI, PLAYER, CLUB, SHOPS, WORLD — см. [индекс](../MODULES.md) |
 | Данные и сохранения | radion_story.cfg, radion_checkpoint.cfg через SavePaths; assets/story/voice и ambience; phone_messages. |

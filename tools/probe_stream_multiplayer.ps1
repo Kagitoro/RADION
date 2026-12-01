@@ -2,13 +2,17 @@ param(
     [Parameter(Mandatory)][string]$Godot,
     [ValidateRange(1,240)][int]$FrameLimit = 20,
     [ValidateRange(0,10000)][int]$LaunchSpacingMs = 1900,
-    [switch]$StartAtSocket
+    [switch]$StartAtSocket,
+    [switch]$Continuous,
+    [switch]$Combat,
+    [switch]$HeadlessCombat,
+    [string]$LogRoot = $env:TEMP
 )
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot -Parent
 $engine = (Resolve-Path -LiteralPath $Godot).Path
 $probe = Join-Path $PSScriptRoot 'probe_stream_multiplayer.gd'
-$logs = Join-Path $env:TEMP ('radion-stream-compare-' + [guid]::NewGuid())
+$logs = Join-Path (Resolve-Path -LiteralPath $LogRoot).Path ('radion-stream-compare-' + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $logs | Out-Null
 $originalAppData = $env:APPDATA
 
@@ -21,8 +25,12 @@ function Invoke-Probe([string]$Mode, [string]$Flag) {
             $env:APPDATA = Join-Path $directory "profile-$slot"
             New-Item -ItemType Directory -Path $env:APPDATA | Out-Null
             $log = Join-Path $directory "$slot.log"
-            $arguments = "--headless --max-fps $FrameLimit --path `"$project`" --log-file `"$log`" --script `"$probe`" -- `"$directory`" $slot $Flag"
-            $process = Start-Process -FilePath $engine -WindowStyle Hidden -PassThru -ArgumentList $arguments
+            $display = if ($Combat -and -not $HeadlessCombat -and $slot -le 1) { "--resolution 640x360 --position $($slot * 650),80" } else { "--headless" }
+            $arguments = "$display --max-fps $FrameLimit --path `"$project`" --log-file `"$log`" --script `"$probe`" -- `"$directory`" $slot $Flag"
+            if ($Continuous) { $arguments += " --continuous" }
+            if ($Combat) { $arguments += " --combat" }
+            $window = if ($Combat -and -not $HeadlessCombat -and $slot -le 1) { 'Normal' } else { 'Hidden' }
+            $process = Start-Process -FilePath $engine -WindowStyle $window -PassThru -ArgumentList $arguments
             $processes.Add($process)
             if ($slot -eq 0) {
                 $readyPattern = if ($StartAtSocket) { "^HOST_SOCKET" } else { "^BOUND" }
@@ -33,7 +41,10 @@ function Invoke-Probe([string]$Mode, [string]$Flag) {
                     }
                     Start-Sleep -Milliseconds 250
                 }
-                if ($process.HasExited -or (Get-Date) -ge $deadline) { throw "Host did not bind. See $log" }
+                if ($process.HasExited -or (Get-Date) -ge $deadline) {
+                    if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log | Write-Host }
+                    throw "Host did not bind. See $log"
+                }
             } elseif ($LaunchSpacingMs -gt 0 -and $slot -lt 5) {
                 Start-Sleep -Milliseconds $LaunchSpacingMs
             }
@@ -44,7 +55,7 @@ function Invoke-Probe([string]$Mode, [string]$Flag) {
         }
         Write-Host "$Mode logs: $directory"
         Get-ChildItem -LiteralPath $directory -Filter '*.log' |
-            Select-String -Pattern '^RESULT|^VISIBILITY_MISMATCH|^STREAM_PHASE|^ERROR:|^SCRIPT ERROR' |
+            Select-String -Pattern '^RESULT|^COMBAT_|^CONTINUOUS|^VISIBILITY_MISMATCH|^STREAM_PHASE|^ERROR:|^SCRIPT ERROR' |
             ForEach-Object { Write-Host "$($_.Filename) $($_.Line)" }
         $errors = Get-ChildItem -LiteralPath $directory -Filter "*.log" |
             Select-String -Pattern "^ERROR:|^SCRIPT ERROR"
@@ -69,9 +80,13 @@ function Invoke-Probe([string]$Mode, [string]$Flag) {
 }
 
 try {
-    $control = Invoke-Probe 'off' '--fully-loaded-world'
-    $streaming = Invoke-Probe 'on' '--stream-industrial'
-    if (-not ($control -and $streaming)) { exit 1 }
+    if ($Combat) {
+        if (-not (Invoke-Probe 'combat' '--stream-industrial')) { exit 1 }
+    } else {
+        $control = Invoke-Probe 'off' '--fully-loaded-world'
+        $streaming = Invoke-Probe 'on' '--stream-industrial'
+        if (-not ($control -and $streaming)) { exit 1 }
+    }
 } finally {
     $env:APPDATA = $originalAppData
 }
