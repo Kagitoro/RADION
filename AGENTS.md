@@ -2,6 +2,8 @@
 
 Фактический корень игры — каталог с project.godot. Название проекта Codex: DJ SIMULATOR; игра в репозитории: Late Set / RADION Home.
 
+Основные игровые скрипты расположены в предметных каталогах `scripts/core/`, `scripts/world/`, `scripts/house/`, `scripts/player/`, `scripts/dj/`, `scripts/npc/`, `scripts/club/`, `scripts/multiplayer/`, `scripts/economy/`, `scripts/transport/`, `scripts/phone/`, `scripts/models/` и `scripts/persistence/`. Точные точки входа ищите в [карте модулей](docs/MODULES.md); `scripts/fx/`, `ui/` и сюжетные скрипты остались на прежних местах.
+
 ## Минимальный маршрут чтения
 
 1. Определите модуль в [docs/MODULES.md](docs/MODULES.md) по задаче или файлу.
