@@ -1,15 +1,24 @@
 Gagging / Vomit / Throwing up by Breviceps — CC0
 https://freesound.org/people/Breviceps/sounds/446001/
+dry_heave.wav uses the short gag at 0.695–0.880 s. gagging.mp3 uses the stronger gag at 1.31–1.73 s. Both excerpts are mono with fades.
 Retching by mefrancis13 — CC0
 https://freesound.org/people/mefrancis13/sounds/117605/
 Male Grunting In Pain by elynch0901 — CC0
 https://freesound.org/people/elynch0901/sounds/464486/
 https://creativecommons.org/publicdomain/zero/1.0/
-Retching excerpt trimmed to 2.2 seconds and normalized for game playback.
+Retching excerpt normalized for game playback; room tone trimmed with a fade ending at 0.365 s.
 
 Gulping Liquid by Sheyvan — CC0
 https://freesound.org/people/Sheyvan/sounds/471079/
-Three single gulps (gulp_a/b/c.wav) cut from it, faded and normalized.
+Three single gulps (gulp_a/b/c.wav) cut from it and normalized; each ends with a 35 ms fade at 0.31 s.
 Two Short Pukey Belches by MisterDerp — CC0
 https://freesound.org/people/MisterDerp/sounds/671219/
 The second belch (2.44–3.30 s) cut out as burp.wav, faded and normalized.
+
+satisfying drink.wav by Kiyoshiakira — CC0
+https://freesound.org/people/Kiyoshiakira/sounds/436770/
+drink_exhale.wav uses the final exhale, 1.765–2.060 s of the HQ preview, mixed to mono and faded.
+
+Water Splash 1 by qubodup — CC0
+https://freesound.org/people/qubodup/sounds/210428/
+floor_splash.wav uses 1.925–2.315 s of the HQ preview, mixed to mono and faded.

@@ -46,6 +46,9 @@ func setup() -> void:
 	grunt.stream = load("res://assets/sfx/hurt.mp3")
 	add_child(retching)
 	retching.volume_db = -16
+	# The mouth can be only centimeters from the active camera.
+	retching.max_db = -9
+	retching.pitch_scale = .94
 	retching.max_distance = 7
 	for filename in ["gagging","retching"]:
 		retch_variants.append(load("res://assets/sfx/"+filename+".mp3"))
@@ -460,7 +463,6 @@ func vomit_burst() -> void:
 	vomit_count += 1
 	retching.global_position = home.player.mouth_anchor().global_position
 	retching.stream = retch_variants[(vomit_count-1)%retch_variants.size()]
-	retching.pitch_scale = .94
 	retching.play()
 	var emitter := CPUParticles3D.new()
 	home.player.mouth_anchor().add_child(emitter)

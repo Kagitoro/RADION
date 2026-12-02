@@ -608,14 +608,20 @@ func update_shot(delta: float) -> void:
 		var reach := 0.0
 		if line==PHONE_LINE and elapsed>.29:
 			phone_view = PhoneUI.Page.CALL
+			var first: float = PHONE_TAPS.front()[0]
+			var last: float = PHONE_TAPS.back()[0]
+			reach = smoothstep(first-.68, first-.22, elapsed) * (1.0-smoothstep(last+.22, last+.78, elapsed))
+			tap_position = PHONE_TAPS.front()[1]
+			var previous := first
 			for tap in PHONE_TAPS:
 				var at: float = tap[0]
-				if elapsed>=at+.10:
+				if at > previous:
+					tap_position = tap_position.lerp(tap[1], smoothstep(previous+.19, at-.24, elapsed))
+				if elapsed >= at + .09:
 					phone_view = tap[2]
-				if absf(elapsed-at)<.62:
-					tap_position = tap[1]
-					reach = smoothstep(at-.62,at-.28,elapsed)*(1.0-smoothstep(at+.24,at+.61,elapsed))
-					touch = smoothstep(at-.19,at-.025,elapsed)*(1.0-smoothstep(at+.04,at+.24,elapsed))
+				var press := smoothstep(at-.13, at, elapsed) * (1.0-smoothstep(at+.05, at+.19, elapsed))
+				touch = maxf(touch, press)
+				previous = at
 		cabin.update_pose(delta,driving_clock,phone_view,clampf(clip_time/maxf(.1,clip_length),0,1),tap_position,reach,touch,wake_voice.playing or (LINES[line][2]=="Kir" and voice.playing))
 		var look := smoothstep(0.0,1.0,cabin.phone_amount)
 		var sleepy := 1.0-smoothstep(6.55,10.0,elapsed) if line==0 else 0.0

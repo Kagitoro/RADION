@@ -9,9 +9,11 @@ var wheel := Node3D.new()
 var phone := Node3D.new()
 var phone_amount := 0.0
 const PhoneUI = preload("res://scripts/phone/arrival_phone_ui.gd")
+const PhoneModel = preload("res://scripts/phone/radion_phone_model.gd")
 const TapHand = preload("res://scripts/phone/arrival_tap_hand.gd")
 var phone_ui: PhoneUI
 var tap_hand: TapHand
+var holding_hand: FPHand
 var cabin_light: OmniLight3D
 var screen_light: OmniLight3D
 var driver_look := 0.0
@@ -109,10 +111,25 @@ func build(night_world: NightWorld) -> void:
 		passenger.position = Vector3(EYE.x,-.27,-.32)
 		passenger.rotation.y = PI
 		passenger.player_body = true
-		passenger.make_first_person(PackedStringArray(["LeftForeArm","RightForeArm"]),PackedStringArray(["RightHand"]))
+		passenger.hide() # The seated skeleton drives both close-up wrists.
+		holding_hand = FPHand.new(true)
+		phone.add_child(holding_hand)
+		TapHand.prepare_mesh(holding_hand)
+		holding_hand.position = Vector3(-.092, -.067, -.019)
+		holding_hand.basis = Basis.from_scale(Vector3(-1,1,1)) * Basis(Vector3.FORWARD,.60) * Basis(Vector3.UP,PI/2)
+		var sleeve := holding_hand.basis.inverse() * Vector3(-.53, -.75, .38).normalized()
+		holding_hand.wrist_bend = Basis(Quaternion(Vector3.BACK, sleeve.normalized())).get_euler()
+		var thumb := Vector3(-.55, .28, -.79).normalized()
+		var thumb_back := Vector3.LEFT.slide(thumb).normalized()
+		holding_hand.fitted["cradle"] = {
+			"index": [.00, .14, .80], "middle": [.03, .19, .72],
+			"ring": [.02, .16, .78], "pinky": [.03, .24, .75],
+			"thumb": [.0, .22, .28], "thumb_frame": Basis(thumb_back, (-thumb).cross(thumb_back), -thumb),
+			"spread": {"index": .09, "pinky": -.10},
+		}
+		holding_hand.set_pose("cradle")
 		tap_hand = TapHand.new()
 		add_child(tap_hand)
-		tap_hand.build(world)
 	else:
 		passenger.free()
 		passenger = null
@@ -171,7 +188,7 @@ func build_phone() -> void:
 	phone.add_child(viewport)
 	phone_ui = PhoneUI.new()
 	viewport.add_child(phone_ui)
-	preload("res://scripts/phone/radion_phone_model.gd").build(phone,viewport.get_texture())
+	PhoneModel.build(phone,viewport.get_texture())
 	phone.hide()
 
 func sit(rig: GuestModel) -> void:
@@ -209,41 +226,23 @@ func update_pose(delta: float, clock: float, phone_view: PhoneUI.Page, played: f
 	var facing := phone.global_transform.looking_at(to_global(EYE+Vector3(.015,-.055,.045)),global_basis.y,true)
 	phone.global_basis = phone.global_basis.slerp(facing.basis,ease).orthonormalized()
 	phone_press = move_toward(phone_press,touch,delta*7.0)
-	phone.rotate_object_local(Vector3.RIGHT,-.033*phone_press)
 	if passenger != null:
-		passenger.visible = phone.visible
 		tap_hand.visible = phone.visible
+		if not phone.visible:
+			return
 		passenger.pose(0.0,false,1.0,false,0.0)
 		sit(passenger)
-		var contact := Vector3(-.027,-.078,-.082)
-		for index in range(passenger.arms.size()):
-			var arm := passenger.arms[index]
-			var side := 1.0 if index==0 else -1.0
-			var rest := Vector3(side*.23,.71,.22)
-			var target := passenger.skeleton.to_local(phone.to_global(contact)) if index==0 and phone.visible else rest
-			passenger.point_arm(arm,target,Vector3(side*.36,-1.42,-.24))
-		if phone.visible:
-			var arm := passenger.arms[0]
-			var wrist := passenger.skeleton.to_global(passenger.skeleton.get_bone_global_pose(arm.z).origin)
-			phone.global_position = wrist - phone.global_basis*contact
-			var aligned := phone.global_transform.looking_at(to_global(EYE+Vector3(.015,-.055,.045)),global_basis.y,true)
-			phone.global_basis = phone.global_basis.slerp(aligned.basis,ease*.94).orthonormalized()
-			phone.global_position = wrist - phone.global_basis*contact
-			var fingers := phone.to_global(Vector3(-.015,.040,contact.z-.006))
-			orient_hand(passenger,arm.z,wrist,fingers,phone.global_basis.z,.94)
-			var tap_arm := passenger.arms[1]
-			var local := Vector3((tap.x/360.0-.5)*.074,(.5-tap.y/720.0)*.148,.014)
-			var tip := phone.to_global(local)
-			var hand := phone.to_global(local+Vector3(.105,-.038,.012))
-			var rest := to_global(Vector3(-.72,.54,-.08))
-			var path := rest.lerp(hand,reach)
-			path += phone.global_basis*Vector3(.075,-.11,-.005)*sin(PI*reach)
-			passenger.point_arm(tap_arm,passenger.skeleton.to_local(path),Vector3(-.95,-1.7,-.30))
-			var tap_wrist := passenger.skeleton.to_global(passenger.skeleton.get_bone_global_pose(tap_arm.z).origin)
-			var pointing := (global_basis*Vector3(.12,.58,.80)).lerp(tap_wrist.direction_to(tip),reach).normalized()
-			var across := pointing.cross(phone.global_basis.z).normalized()
-			tap_hand.global_transform = Transform3D(Basis(across,pointing,across.cross(pointing)),tap_wrist)
-			tap_hand.pose_tip(tip,touch)
+		var arm := passenger.arms[0]
+		passenger.point_arm(arm, passenger.skeleton.to_local(holding_hand.global_position), Vector3(.36,-1.42,-.24))
+		var wrist := passenger.skeleton.to_global(passenger.skeleton.get_bone_global_pose(arm.z).origin)
+		phone.global_position = wrist - phone.global_basis * holding_hand.position
+		var aligned := phone.global_transform.looking_at(to_global(EYE + Vector3(.015,-.055,.045)), global_basis.y, true)
+		phone.global_basis = phone.global_basis.slerp(aligned.basis, ease * .94).orthonormalized()
+		phone.rotate_object_local(Vector3.RIGHT, -.033 * phone_press)
+		phone.global_position = wrist - phone.global_basis * holding_hand.position
+		var target := Vector3((tap.x / PhoneUI.WIDTH - .5) * PhoneModel.DISPLAY.x,
+				(.5 - tap.y / PhoneUI.HEIGHT) * PhoneModel.DISPLAY.y, PhoneModel.SCREEN_Z)
+		tap_hand.place(passenger, phone, target, to_global(Vector3(-.72,.54,-.08)), reach, touch)
 
 func orient_hand(rig: GuestModel, bone: int, wrist: Vector3, fingers: Vector3, palm_normal: Vector3, influence: float) -> void:
 	var inverse := rig.skeleton.global_basis.inverse()

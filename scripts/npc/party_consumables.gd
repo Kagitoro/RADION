@@ -342,7 +342,7 @@ func drink_beer() -> void:
 var gulp_count := 0
 
 func burp() -> void:
-	sound("burp",-4)
+	sound("burp",-12)
 
 func pop_cap() -> void:
 	if not is_instance_valid(held_item):

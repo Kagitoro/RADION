@@ -3,6 +3,8 @@ extends RefCounted
 const SIZE := Vector2(.078,.163)
 const DISPLAY := Vector2(.073,.156)
 
+const SCREEN_Z := .0071
+
 static func build(parent: Node3D, texture: Texture2D) -> void:
 	var frame := StandardMaterial3D.new()
 	frame.albedo_color = Color("#35232d")
@@ -36,7 +38,7 @@ static func build(parent: Node3D, texture: Texture2D) -> void:
 	surface.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	surface.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	screen.material_override = surface
-	screen.position.z = .0071
+	screen.position.z = SCREEN_Z
 	screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(screen)
 	if texture == null:

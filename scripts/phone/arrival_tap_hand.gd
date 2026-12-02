@@ -1,57 +1,55 @@
-extends Node3D
-## The passenger's tapping hand has separate finger segments.
+extends FPHand
+## Right hand of the passenger. The distal index pad is the contact point.
+const PAD := Vector3(-.0045, 0, -.017)
+var pressed_pad: Vector3
 
-var index_base: MeshInstance3D
-var index_tip: MeshInstance3D
-var knuckle: MeshInstance3D
-const INDEX_ROOT := Vector3(-.016,.049,.003)
+static func prepare_mesh(hand: FPHand) -> void:
+	for material in [hand.skin_material, hand.nail_material, hand.sleeve_material, hand.cuff_material]:
+		material.set_shader_parameter("depth_squeeze", 1.0)
+	for part: MeshInstance3D in hand.arm.find_children("*", "MeshInstance3D", true, false):
+		part.layers = 1
 
-func build(world: NightWorld) -> void:
-	var skin := Color("#a77553")
-	var palm := BoxMesh.new()
-	palm.size = Vector3(.048,.056,.022)
-	world.mesh(self,palm,Vector3(.003,.024,0),skin)
-	var wrist := SphereMesh.new()
-	wrist.radius = .018
-	wrist.height = .035
-	wrist.radial_segments = 8
-	wrist.rings = 4
-	world.mesh(self,wrist,Vector3(0,.005,0),skin).scale = Vector3(1.08,1.2,.69)
-	for index in range(3):
-		var start := Vector3(-.004+index*.013,.048-index*.002,0)
-		var bend := start+Vector3(.001,.019,-.008)
-		set_segment(segment(world,skin,.0068),start,bend)
-		set_segment(segment(world,skin,.0057),bend,bend+Vector3(0,-.006,-.013))
-	set_segment(segment(world,skin,.008),Vector3(-.018,.023,-.002),Vector3(-.031,.040,-.012))
-	set_segment(segment(world,skin,.0068),Vector3(-.031,.040,-.012),Vector3(-.024,.048,-.019))
-	index_base = segment(world,skin,.0074)
-	index_tip = segment(world,skin,.0060)
-	var joint := SphereMesh.new()
-	joint.radius = .0069
-	joint.height = .0138
-	joint.radial_segments = 8
-	joint.rings = 4
-	knuckle = world.mesh(self,joint,Vector3.ZERO,skin)
+func _ready() -> void:
+	prepare_mesh(self)
+	fitted["hover"] = {
+		"index": [-.12, .12, .10], "middle": [.62, .92, .56],
+		"ring": [.77, 1.02, .62], "pinky": [.86, 1.05, .65],
+		"thumb": [.35, .40, .30], "thumb_frame": Basis(Vector3.UP, .30) * Basis(Vector3.RIGHT, -.12),
+		"spread": {"index": .06, "pinky": -.09},
+	}
+	fitted["press"] = fitted["hover"].duplicate(true)
+	fitted["press"]["index"] = [.09, .26, .20]
+	set_pose("press")
+	pressed_pad = driver_frame(joints["index"][2]) * PAD
+	pose_from = "hover"
+	blend = 0.0
 	hide()
 
-func segment(world: NightWorld, tint: Color, radius: float) -> MeshInstance3D:
-	var shape := CylinderMesh.new()
-	shape.height = 1
-	shape.top_radius = radius*.81
-	shape.bottom_radius = radius
-	shape.radial_segments = 7
-	return world.mesh(self,shape,Vector3.ZERO,tint)
-
-func set_segment(part: MeshInstance3D, from: Vector3, to: Vector3) -> void:
-	var axis := to-from
-	part.position = (from+to)*.5
-	part.basis = Basis(Quaternion(Vector3.UP,axis.normalized())).scaled_local(Vector3(1,axis.length(),1))
-
-func pose_tip(target: Vector3, pressed: float) -> void:
-	var contact := to_local(target)
-	var curl := Vector3(-.010,.080,-.023)
-	var tip := curl.lerp(contact,pressed)
-	var bend := INDEX_ROOT.lerp(tip,.54)+Vector3(0,0,.010*(1.0-pressed))
-	knuckle.position = bend
-	set_segment(index_base,INDEX_ROOT,bend)
-	set_segment(index_tip,bend,tip)
+func place(rig: GuestModel, phone: Node3D, target: Vector3, rest: Vector3, reach: float, touch: float) -> void:
+	var forward := Vector3(-.73, .50, -.36).normalized()
+	var back := Vector3(.12, .48, .88).slide(forward).normalized()
+	# A higher button draws the fingers up as the forearm rises.
+	var aim := Basis(Vector3.FORWARD, clampf(target.y * 2.6, -.16, .16))
+	var frame := phone.global_basis * aim * Basis(back, (-forward).cross(back), -forward)
+	# Place the wrist from the posed pad. Only the index joints close the last gap.
+	var wrist := phone.to_global(target) - frame * pressed_pad
+	var path := rest.lerp(wrist, reach)
+	path += phone.global_basis * Vector3(.023, -.018, .040) * sin(PI * reach)
+	var limb := rig.arms[1]
+	rig.point_arm(limb, rig.skeleton.to_local(path), Vector3(-.80, -.95, -.28))
+	var solved := rig.skeleton.to_global(rig.skeleton.get_bone_global_pose(limb.z).origin)
+	var elbow := rig.skeleton.to_global(rig.skeleton.get_bone_global_pose(limb.y).origin)
+	global_transform = Transform3D(frame, solved)
+	var toward_elbow := frame.inverse() * solved.direction_to(elbow)
+	# Keep the wrist close to neutral when the seated elbow is underneath it.
+	var bend := Vector3.BACK.angle_to(toward_elbow)
+	var sleeve := Vector3.BACK.slerp(toward_elbow, minf(1.0, .42 / maxf(bend, .001)))
+	forearm.basis = Basis(Quaternion(Vector3.BACK, sleeve.normalized()))
+	if reach < 1.0:
+		pose_from = "relaxed"
+		pose_to = "hover"
+		blend = reach
+	else:
+		pose_from = "hover"
+		pose_to = "press"
+		blend = touch

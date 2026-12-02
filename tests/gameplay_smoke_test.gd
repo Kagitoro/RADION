@@ -554,7 +554,20 @@ func check_intro() -> void:
 	await wait(1.28)
 	expect(intro.cabin.phone.visible and intro.cabin.phone_amount>.8 and intro.ringtone.playing and intro.cabin.phone_ui.page==intro.PhoneUI.Page.CALL, "Интро: входящий звонок не появился")
 	for step in range(intro.PHONE_TAPS.size()):
-		intro.elapsed = intro.PHONE_TAPS[step][0]-.04
+		var at: float = intro.PHONE_TAPS[step][0]
+		var hand := intro.cabin.tap_hand
+		var distal: Node3D = hand.joints["index"][2]
+		intro.elapsed = at - .20
+		intro.update_shot(0)
+		var hover := intro.cabin.phone.to_local(distal.to_global(hand.PAD))
+		intro.elapsed = at
+		intro.update_shot(0)
+		var pad := intro.cabin.phone.to_local(distal.to_global(hand.PAD))
+		var button: Vector2 = intro.PHONE_TAPS[step][1]
+		var display := intro.cabin.PhoneModel.DISPLAY
+		var target := Vector3((button.x / intro.PhoneUI.WIDTH - .5) * display.x,
+				(.5 - button.y / intro.PhoneUI.HEIGHT) * display.y, intro.cabin.PhoneModel.SCREEN_Z)
+		expect(hover.z > target.z + .006 and pad.distance_to(target) < .002, "Интро: подушечка пальца не коснулась кнопки %d" % step)
 		await wait(.20)
 		expect(intro.cabin.phone_ui.page==intro.PHONE_TAPS[step][2], "Интро: не переключился экран телефона")
 		expect(intro.cabin.tap_hand.visible, "Интро: не появилась рука для нажатия пальцем")
