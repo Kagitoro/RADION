@@ -229,7 +229,7 @@ func _process(delta: float) -> void:
 		industrial_stream.tick(delta)
 	if district_persistence != null:
 		district_persistence.tick(delta)
-	if not initialized or cycle_environment == null or home.modal:
+	if not initialized or cycle_environment == null or (home.modal and not home.player.phone_active):
 		return
 	day_elapsed = fposmod(day_elapsed + delta, DAY_LENGTH)
 	var phase := day_elapsed / DAY_LENGTH
