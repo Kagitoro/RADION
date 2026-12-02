@@ -4,6 +4,7 @@ const CLUB_TRACK = preload("res://assets/party/DJ Dance.mp3")
 
 var home: Node
 const EditableWorld := preload("res://scripts/world/editable_world.gd")
+const PhoneBody := preload("res://scripts/phone/phone_body.gd")
 var doors := {}
 var doors_by_id := {}
 var door_ids := {}
@@ -38,6 +39,9 @@ func sync_due(delta: float) -> bool:
 	return true
 
 func local_prop() -> Array:
+	var phone: Node3D = home.player.phone_viewmodel
+	if is_instance_valid(phone) and phone.is_visible_in_tree():
+		return [PhoneBody.KIND, home.player.global_transform.affine_inverse() * home.player.phone_body_target()]
 	var action = home.party.consumables
 	if is_instance_valid(action.lip_cigarette) and action.lip_cigarette.is_visible_in_tree():
 		return [1, Transform3D.IDENTITY]
@@ -70,12 +74,19 @@ func apply_prop(actor: Node3D, kind: int, pose: Transform3D, blend: float) -> vo
 			1, 2: prop = FPProps.cigarette(false)
 			3: prop = FPProps.beer_bottle(false)
 			4: prop = FPProps.energy_can(false)
+			PhoneBody.KIND: prop = PhoneBody.build()
 		prop.name = "NetworkProp"
 		prop.set_meta("kind", kind)
 		actor.add_child(prop)
 		prop.transform = pose
 	else:
 		prop.transform = prop.transform.interpolate_with(pose, blend)
+	if kind == PhoneBody.KIND:
+		var previous: Transform3D = prop.get_meta("phone_target", pose)
+		var target := previous.interpolate_with(pose, blend)
+		prop.set_meta("phone_target", target)
+		PhoneBody.apply(prop, actor.global_transform * target, model as GuestModel, actor)
+		return
 	if kind > 1 and is_instance_valid(model) and not model.arms.is_empty():
 		var skeleton: Skeleton3D = model.skeleton
 		var wrist := prop.global_position

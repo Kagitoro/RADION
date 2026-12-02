@@ -116,6 +116,7 @@ func run_visual() -> void:
 	game.close_backpack()
 	GameEvents.notify(tr("Энергетик · бег быстрее на 45 с"))
 	await snap("hud")
+	var phone_ok := await check_phone_visual()
 	var shop := home.shop
 	home.player.global_position = shop.to_global(Vector3(0, 0, 2))
 	shop.open()
@@ -134,7 +135,188 @@ func run_visual() -> void:
 	await snap("subway-en")
 	GameSettings.set_language("ru")
 	print("RADION_VISUAL ready")
-	home.quit_game()
+	home.quit_game(0 if phone_ok else 1)
+
+func check_phone_visual() -> bool:
+	var phone := home.night_game.phone
+	phone.open()
+	await snap("phone-home")
+	var presentation: bool = not phone.hand.left and not home.hud.crosshair.visible
+	var world_phone := home.player.phone_world_prop
+	var body_holding := world_phone.visible and world_phone.global_position.distance_to(phone.device.global_position) < .35
+	await snap_phone_grip(phone)
+	var menu_yaw := home.player.rotation.y
+	var menu_look := InputEventMouseMotion.new()
+	menu_look.position = Vector2(20, 90)
+	menu_look.relative = Vector2(12, 0)
+	home.get_viewport().push_input(menu_look, true)
+	var outside_turn := angle_difference(menu_yaw, home.player.rotation.y)
+	menu_yaw = home.player.rotation.y
+	var hover := menu_look.duplicate() as InputEventMouseMotion
+	hover.position = home.player.camera.unproject_position(phone.device.global_position)
+	home.get_viewport().push_input(hover, true)
+	var inside_turn := angle_difference(menu_yaw, home.player.rotation.y)
+	var menu_aimed := not is_zero_approx(outside_turn) and is_equal_approx(outside_turn, inside_turn)
+	phone_click(phone, phone.apps.find_child("App_camera", true, false))
+	await snap("phone-camera")
+	if not phone.camera_mode or not phone.camera_app.previewing():
+		push_error("PHONE_VISUAL: projected camera icon did not open preview")
+		phone.close()
+		return false
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var raised: bool = phone.device.position.is_equal_approx(phone.CAMERA_POSITION)
+	var yaw := home.player.rotation.y
+	var look := InputEventMouseMotion.new()
+	look.relative = Vector2(12, 0)
+	home.get_viewport().push_input(look, true)
+	var aimed := not is_equal_approx(yaw, home.player.rotation.y)
+	camera_mouse(MOUSE_BUTTON_WHEEL_UP)
+	await home.get_tree().create_timer(.35).timeout
+	var zoomed: bool = phone.camera_app.zoom_target == 1.25 and phone.camera_app.lens.fov < home.player.camera.fov
+	var camera_draws: int = phone.camera_app.view.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	var start := home.player.global_position
+	Input.action_press("move_back")
+	camera_key(KEY_R, false)
+	await snap("phone-recording")
+	var recording: bool = phone.camera_app.recorder != null
+	var pace := Vector2(home.player.velocity.x, home.player.velocity.z).length()
+	var flashed := false
+	for index in range(4):
+		camera_mouse(MOUSE_BUTTON_LEFT)
+		flashed = flashed or phone.camera_app.shutter_flash.color.a > 0.0
+		await RenderingServer.frame_post_draw
+		await home.get_tree().process_frame
+	camera_key(KEY_R)
+	Input.action_release("move_back")
+	var walked := Vector2(home.player.global_position.x - start.x, home.player.global_position.z - start.z).length() > .25
+	var slowed := is_equal_approx(pace, Player.WALK_SPEED * Player.PHONE_WALK_MULTIPLIER)
+	var video_ok := false
+	for file in DirAccess.get_files_at(SavePaths.file("")):
+		if file.begins_with("phone-video-") and file.ends_with(".avi"):
+			var clip := FileAccess.open(SavePaths.file(file), FileAccess.READ)
+			if clip != null and clip.get_buffer(4).get_string_from_ascii() == "RIFF":
+				clip.seek(48)
+				video_ok = clip.get_32() > 1
+	video_ok = video_ok and phone.camera_app.recorder == null
+	camera_key(KEY_ESCAPE)
+	await snap("phone-camera-exit")
+	var exited: bool = phone.page == "home" and phone.visible and not phone.camera_mode and not phone.camera_app.previewing() and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and phone.device.position.is_equal_approx(phone.READ_POSITION)
+	phone_click(phone, phone.apps.find_child("OpenGallery", true, false))
+	await snap("phone-gallery")
+	var photo := phone.body.get_child(0) as TextureRect
+	var saved: bool = photo != null and photo.texture != null and phone.body.get_child_count() == 5 and not phone.camera_app.previewing()
+	phone_click(phone, phone.shell.scroll, MOUSE_BUTTON_WHEEL_DOWN)
+	await home.get_tree().process_frame
+	var scrolled: bool = phone.shell.scroll.scroll_vertical > 0
+	phone_click(phone, phone.apps.find_child("Back", true, false))
+	await home.get_tree().process_frame
+	var returned_home: bool = phone.page == "home" and not phone.camera_app.previewing()
+	var grip_ok := await check_phone_grip_input(phone)
+	phone.close()
+	var stopped: bool = not phone.camera_app.previewing()
+	print("PHONE_VISUAL saved=%s scrolled=%s home=%s stopped=%s preview_draw_calls=%d" % [saved, scrolled, returned_home, stopped, camera_draws])
+	print("PHONE_CAMERA captured=%s raised=%s aimed=%s zoom=%s walked=%s slowed=%s flash=%s recording=%s avi=%s exited=%s" % [captured, raised, aimed, zoomed, walked, slowed, flashed, recording, video_ok, exited])
+	print("PHONE_BODY holding=%s menu_aimed=%s" % [body_holding, menu_aimed])
+	return saved and scrolled and returned_home and stopped and grip_ok and presentation and captured and raised and aimed and zoomed and walked and slowed and flashed and recording and video_ok and exited and body_holding and menu_aimed
+
+func camera_key(code: Key, physical := true) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		if physical:
+			event.physical_keycode = code
+		else:
+			event.keycode = code
+		event.pressed = pressed
+		home.get_viewport().push_input(event, true)
+
+func camera_mouse(button: MouseButton) -> void:
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = button
+		event.pressed = pressed
+		home.get_viewport().push_input(event, true)
+
+func check_phone_grip_input(phone: Control) -> bool:
+	var camera := home.player.camera
+	var camera_rotation := camera.rotation
+	var fov := camera.fov
+	var avatar := home.player.avatar
+	var fallback := PartyGuest.new(5)
+	home.add_child(fallback)
+	fallback.global_transform = avatar.global_transform
+	avatar.hide()
+	camera.rotation += Vector3(-.28, .24, .06)
+	camera.fov = 76.0
+	await snap("phone-grip-tilted")
+	phone_click(phone, phone.apps.find_child("App_map", true, false))
+	var clicked: bool = phone.page == "map"
+	phone.close()
+	await home.get_tree().create_timer(.10).timeout
+	var mid_lower: Transform3D = phone.device.transform
+	var lowering: bool = phone.device.visible and not mid_lower.origin.is_equal_approx(phone.READ_POSITION)
+	phone.open()
+	var continuous: bool = phone.device.transform.is_equal_approx(mid_lower)
+	await snap("phone-grip-reopened")
+	var raised: bool = phone.device.position.is_equal_approx(phone.READ_POSITION)
+	camera.rotation = camera_rotation
+	camera.fov = fov
+	fallback.queue_free()
+	avatar.show()
+	print("PHONE_GRIP projected_click=%s lowering=%s continuous=%s raised=%s" % [clicked, lowering, continuous, raised])
+	return clicked and lowering and continuous and raised
+
+func snap_phone_grip(phone: Control) -> void:
+	var observer := Camera3D.new()
+	observer.near = .015
+	observer.fov = 45.0
+	observer.cull_mask = home.player.camera.cull_mask
+	observer.cull_mask &= ~FPViewModel.LAYER
+	phone.device.add_child(observer)
+	for angle in [
+		["side", Vector3(.40, .05, .26)],
+		["rear", Vector3(-.29, .05, -.39)],
+	]:
+		observer.position = angle[1]
+		observer.look_at(phone.device.to_global(Vector3(.06, -.045, 0)), home.player.camera.global_basis.y)
+		observer.make_current()
+		await snap("phone-grip-" + angle[0])
+	observer.set_cull_mask_value(3,true)
+	observer.set_cull_mask_value(phone.SCREEN_LAYER,false)
+	observer.set_cull_mask_value(Player.RIGHT_ARM_LAYER,false)
+	observer.set_cull_mask_value(Player.LEFT_ARM_LAYER,false)
+	observer.set_cull_mask_value(5,false)
+	observer.position = Vector3(.64, -.10, -.95)
+	observer.look_at(phone.device.to_global(Vector3(.04, -.19, .24)), home.player.camera.global_basis.y)
+	await snap("phone-body")
+	home.player.camera.make_current()
+	observer.queue_free()
+	var mirror := home.scene_finish.mirror
+	if is_instance_valid(mirror):
+		var player := home.player
+		var previous := player.global_transform
+		var pitch := player.pitch
+		var eye := mirror.global_position + mirror.global_basis.z.normalized() * .75
+		eye.y = mirror.global_position.y + .05
+		player.move_to(eye, mirror.global_position - mirror.global_basis.x.normalized() * .22)
+		await snap("phone-mirror")
+		home.scene_finish.mirror_view.get_texture().get_image().save_png(SavePaths.file("ui-phone-reflection.png"))
+		player.global_transform = previous
+		player.pitch = pitch
+		player.camera.rotation.x = pitch
+
+func phone_click(phone: Control, target: Control, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
+	var uv: Vector2 = target.get_global_rect().get_center() / Vector2(phone.apps.size)
+	var display: Vector2 = phone.PhoneModel.DISPLAY
+	var on_screen := Vector3((uv.x - .5) * display.x, (.5 - uv.y) * display.y, .0071)
+	var aim := home.player.camera.unproject_position(phone.device.to_global(on_screen))
+	for pressed in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = button
+		click.factor = 1.0
+		click.position = aim
+		click.global_position = aim
+		click.pressed = pressed
+		home.get_viewport().push_input(click, true)
 
 func snap(shot_name: String) -> void:
 	await home.get_tree().create_timer(.6).timeout

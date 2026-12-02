@@ -107,6 +107,7 @@ func setup_mirror() -> void:
 	add_child(mirror_view)
 	mirror_camera = Camera3D.new()
 	mirror_camera.set_cull_mask_value(MIRROR_LAYER,false)
+	mirror_camera.set_cull_mask_value(preload("res://scripts/phone/phone_body.gd").FP_LAYER, false)
 	mirror_camera.set_cull_mask_value(4,false)
 	mirror_camera.set_cull_mask_value(5,false)
 	mirror_camera.set_cull_mask_value(Player.RIGHT_ARM_LAYER,false)
@@ -146,7 +147,7 @@ func _process(_delta: float) -> void:
 	var center := mirror.global_position
 	var eye := player_camera.global_position
 	var distance := (eye-center).dot(normal)
-	if home.modal or not mirror.is_visible_in_tree() or distance<=.04 or eye.distance_squared_to(center)>36:
+	if (home.modal and not home.player.phone_active) or not mirror.is_visible_in_tree() or distance<=.04 or eye.distance_squared_to(center)>36:
 		mirror_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
 	var up := mirror.global_basis.y.normalized()

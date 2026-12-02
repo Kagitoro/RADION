@@ -324,7 +324,9 @@ func apply_pose() -> void:
 	sync_bones()
 
 func pose_data(pose_name: String) -> Dictionary:
-	return fitted.get(pose_name,POSES[pose_name])
+	if fitted.has(pose_name):
+		return fitted[pose_name]
+	return POSES[pose_name]
 
 static func spread_of(pose: Dictionary, finger: String) -> float:
 	return float(pose.get("spread",{}).get(finger,0.0))

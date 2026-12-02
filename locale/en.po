@@ -1578,3 +1578,141 @@ msgstr "%s left"
 
 msgid "Сообщение… (Enter — отправить, Esc — закрыть)"
 msgstr "Message… (Enter to send, Esc to close)"
+
+msgid "Сообщения"
+msgstr "Messages"
+
+msgid "Карты"
+msgstr "Maps"
+
+msgid "Банк"
+msgstr "Bank"
+
+msgid "Выступления"
+msgstr "DJ Gigs"
+
+msgid "Магазин"
+msgstr "Shop"
+
+msgid "Камера"
+msgstr "Camera"
+
+msgid "Новости"
+msgstr "News"
+
+msgid "Домой"
+msgstr "Home"
+
+msgid "Убрать телефон [P / Esc]"
+msgstr "Put away phone [P / Esc]"
+
+msgid "Кир"
+msgstr "Kir"
+
+msgid "Майя"
+msgstr "Maya"
+
+msgid "Пока нет новых сообщений."
+msgstr "No new messages."
+
+msgid "Майя · Старое голосовое"
+msgstr "Maya · Old voicemail"
+
+msgid "Где ты? Ты сказал десять минут. Мы ждём уже сорок. Я поставила Нико. Перезвони."
+msgstr "Where are you? You said ten minutes. We’ve been waiting forty. I put Nico on. Call me back."
+
+msgid "Наличные"
+msgstr "Cash balance"
+
+msgid "История операций"
+msgstr "Transaction history"
+
+msgid "Журнал операций пока недоступен."
+msgstr "Transaction history is currently unavailable."
+
+msgid "Нет доступных выступлений."
+msgstr "No gigs available."
+
+msgid "RADION · Первый сет"
+msgstr "RADION · First set"
+
+msgid "Выступление подтверждено"
+msgstr "Booking confirmed"
+
+msgid "Подтвердите выступление у Самира на входе."
+msgstr "Confirm your booking with Samir at the entrance."
+
+msgid "Сначала завершите домашний саундчек."
+msgstr "Complete your home soundcheck first."
+
+msgid "Покупки доступны в шоуруме Deck Room."
+msgstr "Visit Deck Room to make purchases."
+
+msgid "Аксессуары"
+msgstr "Accessories"
+
+msgid "Каталог аксессуаров пока недоступен."
+msgstr "The accessories catalog is currently unavailable."
+
+msgid "24-часовой формат"
+msgstr "24-hour clock"
+
+msgid "Тёплые обои"
+msgstr "Warm wallpaper"
+
+msgid "Для камеры требуется графический режим."
+msgstr "The camera requires graphical mode."
+
+msgid "Снять фото"
+msgstr "Take photo"
+
+msgid "Галерея"
+msgstr "Gallery"
+
+msgid "Фото сохранено."
+msgstr "Photo saved."
+
+msgid "Не удалось сохранить фото."
+msgstr "Could not save the photo."
+
+msgid "Пока нет фотографий."
+msgstr "No photos yet."
+
+msgid "RADION · Сегодня ночной сет. Вход со стороны очереди у Самира."
+msgstr "RADION · Late set tonight. Enter by the queue and ask for Samir."
+
+msgid "Northside Supermarket · Открыты четыре продуктовых отдела."
+msgstr "Northside Supermarket · All four grocery departments are open."
+
+msgid "Deck Room · В шоуруме DDJ-FLX4, DDJ-GRV6 и DDJ-FLX10."
+msgstr "Deck Room · DDJ-FLX4, DDJ-GRV6, and DDJ-FLX10 in the showroom."
+
+msgid "Дом"
+msgstr "Home"
+
+msgid "Метро"
+msgstr "Subway"
+
+msgid "Миссия: %s"
+msgstr "Mission: %s"
+
+msgid "Миссия: первый вечер"
+msgstr "Mission: First night"
+
+msgid "Записать видео"
+msgstr "Record video"
+
+msgid "Остановить запись"
+msgstr "Stop recording"
+
+msgid "Идёт запись · до 30 с"
+msgstr "Recording · up to 30 s"
+
+msgid "Видео сохранено."
+msgstr "Video saved."
+
+msgid "Не удалось сохранить видео."
+msgstr "Could not save the video."
+
+msgid "Открыть последнее видео"
+msgstr "Open latest video"

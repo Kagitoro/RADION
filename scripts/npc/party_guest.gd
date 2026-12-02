@@ -341,21 +341,28 @@ func pose(delta: float, pulse: float, walking: bool) -> void:
 		pocket_arm(index)
 
 func pocket_arm(index: int) -> void:
+	var side := -1.0 if index == 0 else 1.0
+	reach_arm(index, Vector3(side * .115, 1.040, -.040), Vector3(side, -.15, .30))
+
+func reach_phone(world_wrist: Vector3) -> Vector3:
+	var wrist := reach_arm(1, figure.to_local(world_wrist), Vector3(.72, -1, .28))
+	return figure.to_global(wrist)
+
+func reach_arm(index: int, wrist: Vector3, outward: Vector3) -> Vector3:
 	var upper: Node3D = arms[index]
 	var lower: Node3D = elbows[index]
-	var side := -1.0 if index==0 else 1.0
 	var shoulder := upper.position
-	var wrist := Vector3(side*.115,1.040,-.040)
 	var direction := (wrist-shoulder).normalized()
-	var distance := wrist.distance_to(shoulder)
 	const UPPER := .237
 	const LOWER := .224
+	var distance := clampf(wrist.distance_to(shoulder), .02, UPPER + LOWER - .001)
+	wrist = shoulder + direction * distance
 	var along := (UPPER*UPPER-LOWER*LOWER+distance*distance)/(2*distance)
-	var outward := Vector3(side,-.15,.30)
 	var bend := (outward-direction*outward.dot(direction)).normalized()
 	var elbow := shoulder+direction*along+bend*sqrt(maxf(0,UPPER*UPPER-along*along))
 	upper.basis = limb_basis(elbow-shoulder)
 	lower.basis = upper.basis.inverse()*limb_basis(wrist-elbow)
+	return wrist
 
 func limb_basis(direction: Vector3) -> Basis:
 	var up := -direction.normalized()

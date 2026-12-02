@@ -34,14 +34,24 @@ func run() -> void:
 		var delivery = home.night_world.delivery
 		delivery.truck.position.z -= 1.0
 		delivery.cargo_slots[0] = 1
+		home.night_game.phone.open()
 		FileAccess.open(dir.path_join("ready"), FileAccess.WRITE).close()
-		if not await wait_file(dir.path_join("done"), 80.0):
+		if not await wait_file(dir.path_join("guest_phone"), 80.0):
 			fail("guest did not finish reconnection")
 			return
 		if session.poses.size() != 2:
 			fail("host did not restore two accepted poses")
 			return
-		print("LIFECYCLE host performance=true rejoined=true cargo=true")
+		var guest_id: int = session.multiplayer.get_peers()[0]
+		if not await wait_phone(session, guest_id, true):
+			fail("guest phone never appeared on host")
+			return
+		home.night_game.phone.close()
+		if not await wait_file(dir.path_join("done"), 15.0) or not await wait_phone(session, guest_id, false):
+			fail("guest phone did not disappear")
+			return
+		FileAccess.open(dir.path_join("checked"), FileAccess.WRITE).close()
+		print("LIFECYCLE host performance=true rejoined=true cargo=true phone=true phone_closed=true")
 		quit(0)
 		return
 	if not await guest_state(home, session, true):
@@ -55,9 +65,34 @@ func run() -> void:
 	if home == null or not await guest_state(home, session, false):
 		fail("rejoined state missing")
 		return
+	if not await wait_phone(session, 1, true):
+		fail("host phone missing after rejoin")
+		return
+	home.night_game.phone.open()
+	FileAccess.open(dir.path_join("guest_phone"), FileAccess.WRITE).close()
+	if not await wait_phone(session, 1, false):
+		fail("host phone did not disappear")
+		return
+	home.night_game.phone.close()
+	await create_timer(.65).timeout
 	FileAccess.open(dir.path_join("done"), FileAccess.WRITE).close()
-	print("LIFECYCLE guest rejoin=true performance=true cargo=true")
+	if not await wait_file(dir.path_join("checked"), 15.0):
+		fail("host did not confirm the guest put away the phone")
+		return
+	print("LIFECYCLE guest rejoin=true performance=true cargo=true phone=true phone_closed=true")
 	quit(0)
+
+func wait_phone(session: Node, id: int, expected: bool) -> bool:
+	var deadline := Time.get_ticks_msec() + 10000
+	while Time.get_ticks_msec() < deadline:
+		var actor: Node3D = session.actors.get(id)
+		if is_instance_valid(actor):
+			var prop := actor.get_node_or_null("NetworkProp")
+			var holding: bool = prop != null and prop.get_meta("kind", 0) == 5
+			if holding == expected:
+				return true
+		await process_frame
+	return false
 
 func bound_world(session: Node, timeout: float) -> Node:
 	var deadline := Time.get_ticks_msec() + int(timeout * 1000.0)

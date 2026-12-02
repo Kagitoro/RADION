@@ -39,6 +39,8 @@ static func build(parent: Node3D, texture: Texture2D) -> void:
 	screen.position.z = .0071
 	screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(screen)
+	if texture == null:
+		surface.albedo_color = Color("#111825")
 
 static func plate(parent: Node3D, size: Vector2, depth: float, at: Vector3, material: Material) -> void:
 	var outline := PackedVector2Array()

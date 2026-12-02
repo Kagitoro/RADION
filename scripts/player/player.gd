@@ -2,6 +2,7 @@ class_name Player
 extends CharacterBody3D
 
 const WALK_SPEED := 1.75
+const PHONE_WALK_MULTIPLIER := .85
 const RUN_SPEED := 3.30
 ## Extra run speed while an energy drink is active.
 const ENERGY_RUN_MULTIPLIER := 1.15
@@ -37,6 +38,10 @@ var action_beer := false
 
 var camera: Camera3D
 var paused := false
+var phone_active := false
+var phone_viewmodel: Node3D
+var phone_world_prop: Node3D
+const PhoneBody := preload("res://scripts/phone/phone_body.gd")
 var airborne := false
 var pitch := 0.0
 var looking := false
@@ -181,7 +186,7 @@ func _physics_process(delta: float) -> void:
 		nausea_time -= delta
 		if nausea_time<=0 and not collapsed:
 			vomit()
-	if paused:
+	if paused and not phone_active:
 		velocity = Vector3.ZERO
 		return
 	if vomiting and not collapsed:
@@ -195,9 +200,11 @@ func _physics_process(delta: float) -> void:
 		return
 	var stick := Input.get_vector("move_left", "move_right", "move_back", "move_forward")
 	var direction := global_transform.basis * Vector3(stick.x, 0.0, -stick.y).limit_length(1.0)
-	var running := Input.is_action_pressed("run")
+	var running := not phone_active and Input.is_action_pressed("run")
 	energy_boost = maxf(0.0,energy_boost-delta)
 	var speed := RUN_SPEED if running else WALK_SPEED
+	if phone_active:
+		speed *= PHONE_WALK_MULTIPLIER
 	if running and energy_boost>0.0:
 		speed *= ENERGY_RUN_MULTIPLIER
 	intoxication = move_toward(intoxication,0.0,delta*.004)
@@ -215,7 +222,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = Input.get_axis("fly_down", "jump") * speed
 	else:
 		velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
-		if is_on_floor() and Input.is_action_pressed("jump"):
+		if not phone_active and is_on_floor() and Input.is_action_pressed("jump"):
 			velocity.y = JUMP_VELOCITY
 	var horizontal := Vector3(velocity.x,0,velocity.z)*delta
 	if is_on_floor() and horizontal.length_squared()>.00001 and test_move(global_transform,horizontal):
@@ -228,6 +235,8 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor():
 		head_bob += delta*pace*5.4
 	var bob := Vector3(sin(head_bob*.5)*.007,absf(sin(head_bob))*.013,0) if pace>.15 and is_on_floor() else Vector3.ZERO
+	if phone_active:
+		bob *= .2
 	camera.position = camera.position.lerp(camera_rest+bob+action_shift+Vector3.FORWARD*.105*smoothstep(.35,1.35,-pitch),minf(1,delta*14))
 	camera.fov = lerpf(camera.fov,(76.0 if running and pace>2 else 72.0)+action_fov,minf(1,delta*5))
 	if is_on_floor() and global_position.y>-.25:
@@ -299,8 +308,11 @@ func update_body(delta: float) -> void:
 	var moving := is_on_floor() and Vector2(velocity.x,velocity.z).length()>.14
 	if is_instance_valid(dj_rig):
 		update_dj_body(delta,moving)
+		update_phone_body()
 		return
 	avatar.pose(delta,0,moving)
+	if update_phone_body():
+		return
 	avatar.head.rotation.z = 0.0
 	if action_amount<=.001:
 		action_grip.position = Vector3(.215,.91,-.075)
@@ -329,6 +341,19 @@ func update_body(delta: float) -> void:
 	lower.basis = upper.basis.inverse()*arm_basis(wrist-elbow)
 	action_grip.position = wrist
 	action_grip.rotation = tilt
+
+func update_phone_body() -> bool:
+	if not is_instance_valid(phone_world_prop):
+		return false
+	phone_world_prop.visible = phone_viewmodel.visible
+	if not phone_world_prop.visible:
+		return false
+	PhoneBody.apply(phone_world_prop, phone_body_target(), dj_rig, avatar)
+	return true
+
+func phone_body_target() -> Transform3D:
+	# Keep the body prop clear of the cheek even when the viewmodel fills the screen.
+	return phone_viewmodel.global_transform.translated(global_basis * Vector3(.055, -.12, -.07))
 
 func update_dj_body(delta: float, moving: bool) -> void:
 	if reflected_hand:

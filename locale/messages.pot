@@ -1976,3 +1976,141 @@ msgstr ""
 #: assets/layout.json
 msgid "Спальня-студия"
 msgstr ""
+
+msgid "Сообщения"
+msgstr ""
+
+msgid "Карты"
+msgstr ""
+
+msgid "Банк"
+msgstr ""
+
+msgid "Выступления"
+msgstr ""
+
+msgid "Магазин"
+msgstr ""
+
+msgid "Камера"
+msgstr ""
+
+msgid "Новости"
+msgstr ""
+
+msgid "Домой"
+msgstr ""
+
+msgid "Убрать телефон [P / Esc]"
+msgstr ""
+
+msgid "Кир"
+msgstr ""
+
+msgid "Майя"
+msgstr ""
+
+msgid "Пока нет новых сообщений."
+msgstr ""
+
+msgid "Майя · Старое голосовое"
+msgstr ""
+
+msgid "Где ты? Ты сказал десять минут. Мы ждём уже сорок. Я поставила Нико. Перезвони."
+msgstr ""
+
+msgid "Наличные"
+msgstr ""
+
+msgid "История операций"
+msgstr ""
+
+msgid "Журнал операций пока недоступен."
+msgstr ""
+
+msgid "Нет доступных выступлений."
+msgstr ""
+
+msgid "RADION · Первый сет"
+msgstr ""
+
+msgid "Выступление подтверждено"
+msgstr ""
+
+msgid "Подтвердите выступление у Самира на входе."
+msgstr ""
+
+msgid "Сначала завершите домашний саундчек."
+msgstr ""
+
+msgid "Покупки доступны в шоуруме Deck Room."
+msgstr ""
+
+msgid "Аксессуары"
+msgstr ""
+
+msgid "Каталог аксессуаров пока недоступен."
+msgstr ""
+
+msgid "24-часовой формат"
+msgstr ""
+
+msgid "Тёплые обои"
+msgstr ""
+
+msgid "Для камеры требуется графический режим."
+msgstr ""
+
+msgid "Снять фото"
+msgstr ""
+
+msgid "Галерея"
+msgstr ""
+
+msgid "Фото сохранено."
+msgstr ""
+
+msgid "Не удалось сохранить фото."
+msgstr ""
+
+msgid "Пока нет фотографий."
+msgstr ""
+
+msgid "RADION · Сегодня ночной сет. Вход со стороны очереди у Самира."
+msgstr ""
+
+msgid "Northside Supermarket · Открыты четыре продуктовых отдела."
+msgstr ""
+
+msgid "Deck Room · В шоуруме DDJ-FLX4, DDJ-GRV6 и DDJ-FLX10."
+msgstr ""
+
+msgid "Дом"
+msgstr ""
+
+msgid "Метро"
+msgstr ""
+
+msgid "Миссия: %s"
+msgstr ""
+
+msgid "Миссия: первый вечер"
+msgstr ""
+
+msgid "Записать видео"
+msgstr ""
+
+msgid "Остановить запись"
+msgstr ""
+
+msgid "Идёт запись · до 30 с"
+msgstr ""
+
+msgid "Видео сохранено."
+msgstr ""
+
+msgid "Не удалось сохранить видео."
+msgstr ""
+
+msgid "Открыть последнее видео"
+msgstr ""

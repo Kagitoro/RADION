@@ -645,7 +645,7 @@ func set_modal(open: bool) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
 
 func _physics_process(delta: float) -> void:
-	if player == null or modal:
+	if player == null or (modal and not player.phone_active):
 		return
 	var below_street: bool = subway.underground(player.global_position)
 	if below_street and player.is_on_floor():
@@ -658,6 +658,8 @@ func _physics_process(delta: float) -> void:
 		else:
 			go_room("kitchen")
 		GameEvents.notify(tr("Возврат на пол"))
+	if modal:
+		return
 	aim_timer -= delta
 	if aim_timer > 0:
 		return

@@ -15,6 +15,7 @@ const CLUB_SECTION := 2
 const DOOR_REACH := 3.2
 const MAX_PLAYERS := 6
 const SEND_INTERVAL := 0.0667
+const PhoneBody := preload("res://scripts/phone/phone_body.gd")
 const JOIN_TIMEOUT := 10.0
 const WORLD_READY_TIMEOUT_MS := 30000
 
@@ -361,7 +362,7 @@ func submit_pose(position: Vector3, yaw: float, walking: bool, kind: int, prop: 
 
 func accept_pose(id: int, position: Vector3, yaw: float, walking: bool, kind: int,
 		prop: Transform3D, sequence: int) -> bool:
-	if not is_finite(yaw) or kind < 0 or kind > 4 or not prop.is_finite() or prop.origin.length_squared() > 9.0:
+	if not is_finite(yaw) or kind < 0 or kind > PhoneBody.KIND or not prop.is_finite() or prop.origin.length_squared() > 9.0:
 		return false
 	var district: StringName = world.night_world.district_registry.district_at(position)
 	if district.is_empty():

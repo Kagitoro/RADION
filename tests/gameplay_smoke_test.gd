@@ -26,7 +26,7 @@ func run(collected: Array[String]) -> void:
 	var phone := home.night_game.phone
 	home._unhandled_input(key_event(KEY_P))
 	expect(phone.visible and home.modal, "Телефон: P не открыл экран")
-	for app in ["messages","news","map"]:
+	for app in ["messages", "map", "bank", "gigs", "shop", "camera", "settings", "news"]:
 		phone.show_page(app)
 		expect(phone.body.get_child_count()>0, "Телефон: пустой экран "+app)
 	expect(phone.places().size()==8 and phone.places()[7][0]=="Skyline Rooftop", "Телефон: отсутствуют метки карты или Skyline Rooftop")
