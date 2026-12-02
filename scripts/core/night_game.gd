@@ -821,16 +821,16 @@ func interaction_choices() -> Array:
 	for crate in crates():
 		if crate.aimed():
 			if crate.deployed():
-				return [tr(crate.item_name), [[tr("Упаковать"), crate.pack]]]
-			return [tr(crate.crate_name), [[tr("Поднять"), crate.pick_up]]]
+				return [tr(crate.item_name), [[tr("Упаковать"), pack_equipment.bind(crate)]]]
+			return [tr(crate.crate_name), [[tr("Поднять"), pick_equipment.bind(crate)]]]
 	if delivery.aimed_cargo():
 		return [tr("Сабвуфер"), [[tr("Поднять"), delivery.interact]]]
 	# Home DJ set: the laptop and the controller, each can be used or packed.
 	if current_dj() == dj and WalkSession.can_control_decks():
 		if is_instance_valid(laptop_crate) and laptop_crate.deployed() and aimed_laptop(dj):
-			return [tr("Ноутбук"), [[tr("Взаимодействовать"), dj.open.bind(true)], [tr("Упаковать"), laptop_crate.pack]]]
+			return [tr("Ноутбук"), [[tr("Взаимодействовать"), dj.open.bind(true)], [tr("Упаковать"), pack_equipment.bind(laptop_crate)]]]
 		if is_instance_valid(deck_crate) and deck_crate.deployed() and home.party.near_deck():
-			return [tr("DJ-пульт"), [[tr("Взаимодействовать"), dj.open.bind(false)], [tr("Упаковать"), deck_crate.pack]]]
+			return [tr("DJ-пульт"), [[tr("Взаимодействовать"), dj.open.bind(false)], [tr("Упаковать"), pack_equipment.bind(deck_crate)]]]
 	# Sellers: the shop first, then a word.
 	for store in home.night_world.retail:
 		if store.can_interact():
@@ -855,11 +855,32 @@ func talk_to_seller(seller: Node3D) -> void:
 		say(seller, tr(SELLER_LINES.pick_random()), 4.0)
 
 ## "Установить" / "Поставить": the box leaves the hands and a ghost shows where it goes.
+func pick_equipment(crate: SpeakerBox) -> void:
+	if not WalkSession.active or multiplayer.is_server():
+		if not WalkSession.equipment_reserved(crate):
+			crate.pick_up()
+	elif not home.party.hands_busy():
+		WalkSession.send_equipment_action(crate, true)
+
+func pack_equipment(crate: SpeakerBox) -> void:
+	if not WalkSession.active or multiplayer.is_server():
+		if not WalkSession.equipment_reserved(crate):
+			crate.pack()
+	else:
+		WalkSession.send_equipment_action(crate, false)
+
+func confirm_box_placement(crate: SpeakerBox, at: Transform3D, unpacked: bool, surface: Node) -> void:
+	if not WalkSession.active or multiplayer.is_server():
+		crate.place_at(at, unpacked, surface)
+	else:
+		crate.show()
+		WalkSession.send_equipment_placement(crate, at, unpacked, surface)
+
 func start_box_placement(crate: SpeakerBox, unpacked: bool) -> void:
 	crate.visible = false
 	var skip: Array[RID] = [crate.body.get_rid()]
 	placement.begin(crate.silhouette(unpacked), crate.footprint(unpacked), skip,
-			func(at: Transform3D, surface: Node): crate.place_at(at, unpacked, surface),
+			func(at: Transform3D, surface: Node): confirm_box_placement(crate, at, unpacked, surface),
 			func(): crate.visible = true)
 
 func start_cargo_placement() -> void:
@@ -926,15 +947,15 @@ func handle_input(event: InputEvent) -> void:
 		if event.is_action_pressed("pause") and not station.music_library.chooser.visible:
 			station.close()
 		return
+	if backpack_open():
+		if event.is_action_pressed("pause") or event.is_action_pressed("inventory"):
+			close_backpack()
+		return
 	if event.is_action_pressed("pause"):
 		if talk_actions.visible:
 			close_talk()
 		else:
 			toggle_pause()
-		return
-	if backpack_open():
-		if event.is_action_pressed("pause") or event.is_action_pressed("inventory"):
-			close_backpack()
 		return
 	if home.modal or home.player.collapsed or home.player.vomiting:
 		return

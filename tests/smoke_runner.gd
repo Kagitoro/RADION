@@ -145,18 +145,7 @@ func check_phone_visual() -> bool:
 	var world_phone := home.player.phone_world_prop
 	var body_holding := world_phone.visible and world_phone.global_position.distance_to(phone.device.global_position) < .35
 	await snap_phone_grip(phone)
-	var menu_yaw := home.player.rotation.y
-	var menu_look := InputEventMouseMotion.new()
-	menu_look.position = Vector2(20, 90)
-	menu_look.relative = Vector2(12, 0)
-	home.get_viewport().push_input(menu_look, true)
-	var outside_turn := angle_difference(menu_yaw, home.player.rotation.y)
-	menu_yaw = home.player.rotation.y
-	var hover := menu_look.duplicate() as InputEventMouseMotion
-	hover.position = home.player.camera.unproject_position(phone.device.global_position)
-	home.get_viewport().push_input(hover, true)
-	var inside_turn := angle_difference(menu_yaw, home.player.rotation.y)
-	var menu_aimed := not is_zero_approx(outside_turn) and is_equal_approx(outside_turn, inside_turn)
+	var menu_aimed := check_phone_menu_look(phone)
 	phone_click(phone, phone.apps.find_child("App_camera", true, false))
 	await snap("phone-camera")
 	if not phone.camera_mode or not phone.camera_app.previewing():
@@ -200,7 +189,7 @@ func check_phone_visual() -> bool:
 	video_ok = video_ok and phone.camera_app.recorder == null
 	camera_key(KEY_ESCAPE)
 	await snap("phone-camera-exit")
-	var exited: bool = phone.page == "home" and phone.visible and not phone.camera_mode and not phone.camera_app.previewing() and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and phone.device.position.is_equal_approx(phone.READ_POSITION)
+	var exited: bool = phone.page == "home" and phone.visible and not phone.camera_mode and not phone.camera_app.previewing() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and phone.device.position.is_equal_approx(phone.READ_POSITION)
 	phone_click(phone, phone.apps.find_child("OpenGallery", true, false))
 	await snap("phone-gallery")
 	var photo := phone.body.get_child(0) as TextureRect
@@ -304,17 +293,47 @@ func snap_phone_grip(phone: Control) -> void:
 		player.pitch = pitch
 		player.camera.rotation.x = pitch
 
+func phone_motion(delta: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = home.get_viewport().get_visible_rect().get_center()
+	motion.relative = delta
+	home.get_viewport().push_input(motion, true)
+
+func check_phone_menu_look(phone: Control) -> bool:
+	var bounds := home.get_viewport().get_visible_rect()
+	var start := home.player.rotation.y
+	var display_center := home.player.camera.unproject_position(phone.device.global_position)
+	phone_motion(display_center - phone.menu_pointer)
+	var yaw := home.player.rotation.y
+	phone_motion(Vector2(32, 0))
+	var over_display := angle_difference(yaw, home.player.rotation.y)
+	var ok := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not is_zero_approx(over_display)
+	for sign_x: int in [1, -1]:
+		phone_motion(Vector2(sign_x * bounds.size.x, 0))
+		var edge: Vector2 = phone.menu_pointer
+		var turn := 0.0
+		for step in 96:
+			yaw = home.player.rotation.y
+			phone_motion(Vector2(sign_x * 32, 0))
+			var increment := angle_difference(yaw, home.player.rotation.y)
+			ok = ok and is_equal_approx(increment, sign_x * over_display)
+			turn += increment
+		ok = ok and absf(turn) > TAU and phone.menu_pointer == edge
+	home.player.rotation.y = start
+	return ok
+
 func phone_click(phone: Control, target: Control, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
 	var uv: Vector2 = target.get_global_rect().get_center() / Vector2(phone.apps.size)
 	var display: Vector2 = phone.PhoneModel.DISPLAY
 	var on_screen := Vector3((uv.x - .5) * display.x, (.5 - uv.y) * display.y, .0071)
 	var aim := home.player.camera.unproject_position(phone.device.to_global(on_screen))
+	phone_motion(aim - phone.menu_pointer)
 	for pressed in [true, false]:
 		var click := InputEventMouseButton.new()
 		click.button_index = button
 		click.factor = 1.0
-		click.position = aim
-		click.global_position = aim
+		click.position = home.get_viewport().get_visible_rect().get_center()
+		click.global_position = click.position
 		click.pressed = pressed
 		home.get_viewport().push_input(click, true)
 

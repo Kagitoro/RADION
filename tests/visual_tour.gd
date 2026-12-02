@@ -86,8 +86,9 @@ func run() -> void:
 		for t in [.4,1.0,1.7]:
 			home.player.intoxication = 0.0
 			home.party.consume(true)
-			await home.get_tree().create_timer(t).timeout
-			rig.anim.pause()
+			var player := rig.anim
+			if not await pause_clip_at(player, &"beer", t):
+				return
 			var bottle := home.party.consumables.held_item as Node3D
 			var center := bottle.global_transform*Vector3(0,.085,0)
 			var close := Camera3D.new()
@@ -104,9 +105,8 @@ func run() -> void:
 				await snap("grip-%04d-%03d" % [int(t*1000),angle])
 			close.queue_free()
 			home.player.camera.make_current()
-			rig.anim.play()
-			while rig.anim.is_playing():
-				await home.get_tree().process_frame
+			if not await finish_clip(player, &"beer"):
+				return
 			await home.get_tree().create_timer(.3).timeout
 	if wants("street"):
 		var door: Vector3 = home.night_world.door_center
@@ -228,7 +228,7 @@ func run() -> void:
 		home.go_room("living")
 		await home.get_tree().create_timer(.3).timeout
 		home.shop.beer = 5
-		home.shop.energy = 3
+		home.shop.energy = 4
 		home.party.cigarettes = 5
 		var rig := home.player.view_model
 		for spec in pose_specs():
@@ -238,37 +238,82 @@ func run() -> void:
 				# Keep the drunk sway and nausea out of the pose shots.
 				home.player.intoxication = 0.0
 				spec[1].call()
-				await home.get_tree().create_timer(t).timeout
-				rig.anim.pause()
+				var player := rig.anim
+				var clip := StringName(spec[0])
+				if not await pause_clip_at(player, clip, t):
+					return
 				await snap("pose-%s-%04d" % [spec[0],int(t*1000)])
-				if rig.anim.assigned_animation!="":
-					rig.anim.play()
-				while rig.anim.is_playing():
-					await home.get_tree().process_frame
+				if not await finish_clip(player, clip):
+					return
 				await home.get_tree().create_timer(.3).timeout
 				if spec[0]=="light" and t<4.0:
 					home.party.consumables.drop_cigarette()
 		if wants_pose("puff"):
+			var setup_clip := &"puff" if is_instance_valid(home.party.consumables.lip_view) else &"light"
 			home.party.consume(false)
-			while rig.anim.is_playing():
-				await home.get_tree().process_frame
+			if not await finish_clip(rig.anim, setup_clip):
+				return
 			for t in [.45,1.0,1.75,2.0]:
 				home.party.consume(false)
-				await home.get_tree().create_timer(t).timeout
-				rig.anim.pause()
+				var player := rig.anim
+				if not await pause_clip_at(player, &"puff", t):
+					return
 				await snap("pose-puff-%04d" % int(t*1000))
-				if rig.anim.assigned_animation!="":
-					rig.anim.play()
-				while rig.anim.is_playing():
-					await home.get_tree().process_frame
+				if not await finish_clip(player, &"puff"):
+					return
 			home.party.extinguish()
-			await home.get_tree().create_timer(.75).timeout
-			rig.anim.pause()
+			var player := rig.anim
+			if not await pause_clip_at(player, &"stub", .75):
+				return
 			await snap("pose-stub-0750")
-			rig.anim.play()
-			await home.get_tree().create_timer(2.0).timeout
+			if not await finish_clip(player, &"stub"):
+				return
 	print("RADION_TOUR ready")
 	home.quit_game()
+
+func check_clip(player: AnimationPlayer, clip: StringName) -> bool:
+	if is_instance_valid(player) and player == home.player.view_model.anim \
+			and player.assigned_animation == clip and player.has_animation(clip):
+		return true
+	push_error("RADION_TOUR expected active clip '%s' on the original AnimationPlayer" % clip)
+	home.quit_game(1)
+	return false
+
+func pause_clip_at(player: AnimationPlayer, clip: StringName, sample_time: float) -> bool:
+	if not check_clip(player, clip):
+		return false
+	if not player.is_playing() or sample_time >= player.get_animation(clip).length:
+		push_error("RADION_TOUR cannot sample '%s' at %.3f s" % [clip, sample_time])
+		home.quit_game(1)
+		return false
+	# Keep method tracks running, but clamp the last step before a slow frame can finish the clip.
+	var callback_mode := player.callback_mode_process
+	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	while player.current_animation_position < sample_time:
+		await home.get_tree().process_frame
+		if not check_clip(player, clip):
+			return false
+		var remaining := sample_time - player.current_animation_position
+		if is_zero_approx(remaining):
+			break
+		player.advance(minf(player.get_process_delta_time(), remaining))
+	player.pause()
+	player.callback_mode_process = callback_mode
+	return true
+
+func finish_clip(player: AnimationPlayer, clip: StringName) -> bool:
+	if not check_clip(player, clip):
+		return false
+	if not player.is_playing():
+		player.play(clip)
+	var finished: StringName = await player.animation_finished
+	# Completion handlers can retire the player and free its props in the same frame.
+	await home.get_tree().process_frame
+	if finished != clip:
+		push_error("RADION_TOUR expected '%s' to finish, got '%s'" % [clip, finished])
+		home.quit_game(1)
+		return false
+	return true
 
 func wants_pose(pose_name: String) -> bool:
 	for arg in OS.get_cmdline_user_args():

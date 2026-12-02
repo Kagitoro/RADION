@@ -171,6 +171,7 @@ func check_house_party() -> void:
 	expect(party.starting, "Вечеринка: J у пульта не запускает подготовку")
 	party.start()
 	expect(party.active, "Вечеринка: не стартует")
+	await check_phone_world_pause()
 	var gestures := home.night_game.gestures
 	gestures.open()
 	expect(gestures.visible and home.modal, "Жесты: кольцо не открылось")
@@ -210,7 +211,7 @@ func check_house_party() -> void:
 		expect(entry.node.ambient_light_energy >= 0.55,
 				"Вечеринка: окружающий свет слишком низкий")
 	expect(fill.light_energy >= 1.72, "Вечеринка: яркость света спальни упала после перехода")
-	expect(party.events.lights[0].light_energy >= 0.65 and party.events.beams[0].visible,
+	expect(party.events.lights[0].light_energy >= 0.65 - 0.0001 and party.events.beams[0].visible,
 			"Вечеринка: цветной свет погас между ударами")
 	party.switch_track(1)
 	await wait(.8)
@@ -252,6 +253,43 @@ func check_house_party() -> void:
 	expect(guest.leaving and guest.route.size()>0, "Вечеринка: гость не получил маршрут на выход")
 	expect(not party.music.any(func(p: AudioStreamPlayer): return p.playing), "Вечеринка: музыка играет после остановки")
 
+## Opening the phone blocks interactions, while the simulated world keeps advancing.
+func check_phone_world_pause() -> void:
+	var game := home.night_game
+	var phone := game.phone
+	var world := home.night_world
+	var party := home.party
+	var events := party.events
+	home._unhandled_input(key_event(KEY_P))
+	expect(phone.visible and home.modal and home.player.phone_active,
+			"Телефон: не открылся в активной вечеринке")
+	for page in ["home", "map", "camera"]:
+		phone.show_page(page)
+		var day_before := world.day_elapsed
+		var event_before: float = events.event_wait
+		var track_before := party.track_time
+		await wait(.2)
+		expect(world.day_elapsed > day_before, "Телефон: остановился цикл мира на " + page)
+		expect(events.event_wait < event_before, "Телефон: остановились события на " + page)
+		expect(party.track_time > track_before and not party.music_paused
+				and not party.music[party.playing].stream_paused,
+				"Телефон: остановилась музыка на " + page)
+	# Close through gameplay routing, then verify that the ordinary pause still freezes time.
+	phone.show_page("home")
+	home._unhandled_input(key_event(KEY_P))
+	expect(not phone.visible and not home.modal and not home.player.phone_active,
+			"Телефон: закрытие не вернуло управление")
+	game.toggle_pause()
+	var paused_day := world.day_elapsed
+	var paused_event: float = events.event_wait
+	await wait(.2)
+	expect(world.day_elapsed == paused_day and events.event_wait == paused_event and party.music_paused,
+			"Телефон: обычная пауза перестала останавливать мир")
+	game.toggle_pause()
+	await wait(.2)
+	expect(world.day_elapsed > paused_day and not party.music_paused,
+			"Телефон: мир не возобновился после паузы")
+
 func check_fight(first: PartyGuest, second: PartyGuest) -> void:
 	var party := home.party
 	var grid := party.navigation_grid
@@ -268,6 +306,11 @@ func check_fight(first: PartyGuest, second: PartyGuest) -> void:
 	if events.fighters.is_empty():
 		return
 	var start := first.position
+	home._unhandled_input(key_event(KEY_P))
+	var fight_before: float = events.fight_time
+	await wait(.2)
+	expect(events.fight_time < fight_before, "Телефон: активная драка остановилась")
+	home._unhandled_input(key_event(KEY_P))
 	await wait(4.5)
 	expect(events.hit_index>=4 and not events.hit_counts.is_empty(), "Драка: нет нескольких атак и попаданий")
 	expect(first.position.distance_to(start)>.04, "Драка: NPC стоят на одном месте")

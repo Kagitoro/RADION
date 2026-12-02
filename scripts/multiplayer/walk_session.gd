@@ -26,6 +26,7 @@ var world: Node
 var actors := {}
 var poses := {}
 var sent_doors := {}
+var sent_equipment := {}
 var sent_scopes := {}
 var state_tick := 0
 var received_section_ticks := {}
@@ -178,6 +179,7 @@ func reset_peer() -> void:
 		remove_peer(id)
 	poses.clear()
 	sent_doors.clear()
+	sent_equipment.clear()
 	sent_scopes.clear()
 	state_tick = 0
 	received_section_ticks.clear()
@@ -298,8 +300,11 @@ func add_chat(author: String, text: String, system: bool) -> void:
 func remove_peer(id: int) -> void:
 	if active and multiplayer.is_server() and is_instance_valid(world):
 		world.night_world.delivery.release_peer(id)
+		if game_state != null:
+			game_state.release_equipment(id)
 	poses.erase(id)
 	sent_doors.erase(id)
+	sent_equipment.erase(id)
 	sent_scopes.erase(id)
 	pose_sequences.erase(id)
 	loading_peers.erase(id)
@@ -413,6 +418,7 @@ func replicate_world() -> void:
 	var house_state: Dictionary
 	var club_state: Dictionary
 	var crowd: Array
+	var equipment_state: Dictionary = game_state.equipment_snapshot() if periodic else {}
 	for id in peers:
 		# The first accepted pose proves the peer has bound its world.
 		if not poses.has(id):
@@ -423,6 +429,9 @@ func replicate_world() -> void:
 		receive_delivery.rpc_id(id, delivery)
 		if not periodic:
 			continue
+		if sent_equipment.get(id) != equipment_state:
+			receive_equipment.rpc_id(id, equipment_state)
+			sent_equipment[id] = equipment_state
 		var doors_now: Dictionary = game_state.door_snapshot(interest, registry, DOOR_REACH)
 		var previous: Dictionary = sent_doors.get(id, {})
 		var changes := {}
@@ -460,6 +469,38 @@ func replicate_world() -> void:
 		elif previous_scope[1]:
 			receive_section.rpc_id(id, CLUB_SECTION, {}, state_tick)
 		sent_scopes[id] = [house_in_scope, club_in_scope]
+
+func equipment_reserved(crate: Node) -> bool:
+	return game_state != null and game_state.equipment_holders.has(game_state.equipment.find_key(crate))
+
+func send_equipment_action(crate: Node, pick: bool) -> void:
+	if game_state != null:
+		var id: Variant = game_state.equipment.find_key(crate)
+		if id is String:
+			request_equipment_action.rpc_id(1, id, pick)
+
+func send_equipment_placement(crate: Node, at: Transform3D, unpack: bool, surface: Node) -> void:
+	if game_state != null and not surface is CharacterBody3D:
+		var id: Variant = game_state.equipment.find_key(crate)
+		if id is String:
+			request_equipment_placement.rpc_id(1, id, at.origin, at.basis.get_euler().y, unpack)
+
+@rpc("any_peer", "call_remote", "reliable", 5)
+func request_equipment_action(id: String, pick: bool) -> void:
+	var peer := multiplayer.get_remote_sender_id()
+	if active and multiplayer.is_server() and game_state != null and poses.has(peer):
+		game_state.act_on_equipment(id, peer, poses[peer][0], pick)
+
+@rpc("any_peer", "call_remote", "reliable", 5)
+func request_equipment_placement(id: String, point: Vector3, yaw: float, unpack: bool) -> void:
+	var peer := multiplayer.get_remote_sender_id()
+	if active and multiplayer.is_server() and game_state != null and poses.has(peer):
+		game_state.place_equipment(id, peer, poses[peer][0], point, yaw, unpack)
+
+@rpc("authority", "call_remote", "reliable", 5)
+func receive_equipment(states: Dictionary) -> void:
+	if active and game_state != null:
+		game_state.apply_equipment(states, multiplayer.get_unique_id())
 
 @rpc("authority", "call_remote", "reliable", 5)
 func receive_doors(states: Dictionary) -> void:

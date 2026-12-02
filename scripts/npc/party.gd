@@ -373,9 +373,11 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(home.player) or not is_instance_valid(status):
 		return
 	consumables.sync_mirror()
-	if not home.modal:
+	# The phone blocks interactions, but keeps the party simulation running.
+	var paused := home.modal and not home.player.phone_active
+	if not paused:
 		consumables.update_falling_bits(delta)
-	if consumables.smoking() and not home.modal:
+	if consumables.smoking() and not paused:
 		consumables.cigarette_burn += delta*.004
 		consumables.update_cigarette_length()
 		if consumables.cigarette_burn>=1.0 and not is_instance_valid(consumables.hand_prop):
@@ -385,14 +387,14 @@ func _physics_process(delta: float) -> void:
 		if consumables.ember_timer<=0:
 			consumables.ember_timer = .32
 			consumables.ember_smoke()
-	if starting and not home.modal:
+	if starting and not paused:
 		start()
 	hud_elapsed += delta
 	if hud_elapsed >= .10:
 		hud_elapsed = 0.0
 		refresh_hud()
 	var dj = home.night_game.dj
-	var pause_music: bool = not WalkSession.active and home.modal and not dj.is_open() and not home.night_game.gestures.visible
+	var pause_music: bool = not WalkSession.active and paused and not dj.is_open() and not home.night_game.gestures.visible
 	if music_paused != pause_music:
 		music_paused = pause_music
 		for index in range(music.size()):

@@ -12,6 +12,10 @@ const CAMERA_POSITION := Vector3(-.012, -.012, -.146)
 const CAMERA_ROTATION := Vector3(-.08, .08, -.045)
 const POCKET_POSITION := Vector3(.225, -.46, -.16)
 const POCKET_ROTATION := Vector3(-.62, -.24, -.62)
+var pointer_shape := PackedVector2Array([
+	Vector2.ZERO, Vector2(0, 17), Vector2(4, 13), Vector2(7, 19),
+	Vector2(10, 17.5), Vector2(7, 12), Vector2(13, 12), Vector2.ZERO,
+])
 
 var game: NightGame
 var body: VBoxContainer
@@ -26,6 +30,7 @@ var maps := Maps.new()
 var clock_24h := true
 var warm_wallpaper := false
 var pointer_position := Vector2.ZERO
+var menu_pointer := Vector2.ZERO
 var camera_mode := false
 var right_arm_visible := true
 
@@ -66,7 +71,13 @@ func _ready() -> void:
 		warm_wallpaper = config.get_value("display", "warm_wallpaper", false)
 	set_process(false)
 	hide()
-	get_window().focus_entered.connect(restore_camera_mouse)
+	get_window().focus_entered.connect(restore_phone_mouse)
+
+func _draw() -> void:
+	if not camera_mode:
+		draw_set_transform(make_canvas_position_local(menu_pointer))
+		draw_colored_polygon(pointer_shape.slice(0, -1), Color.WHITE)
+		draw_polyline(pointer_shape, Color("#202535"), 1.5, true)
 
 func fit_phone_grip() -> void:
 	# The case has ordinary scene depth, so this hand must share its depth.
@@ -112,6 +123,9 @@ func open() -> void:
 	device.show()
 	move_device(READ_POSITION, READ_ROTATION, .55)
 	show()
+	menu_pointer = get_viewport().get_visible_rect().get_center()
+	restore_phone_mouse()
+	queue_redraw()
 	set_process(true)
 	show_page("home")
 
@@ -143,18 +157,18 @@ func show_detail(title: String, parent: String) -> void:
 
 func enter_camera_mode() -> void:
 	camera_mode = true
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	queue_redraw()
 	move_device(CAMERA_POSITION, CAMERA_ROTATION, .32)
 
-func restore_camera_mouse() -> void:
-	if camera_mode and is_visible_in_tree():
+func restore_phone_mouse() -> void:
+	if is_visible_in_tree():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func leave_camera_mode() -> void:
 	if not camera_mode:
 		return
 	camera_mode = false
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	queue_redraw()
 	move_device(READ_POSITION, READ_ROTATION, .32)
 
 func move_device(position: Vector3, rotation: Vector3, duration: float, easing := Tween.EASE_OUT) -> void:
@@ -204,11 +218,15 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		return
-	if event is InputEventMouseMotion and event.button_mask == 0:
-		game.home.player.look_motion(event.relative)
+	if event is InputEventMouseMotion:
+		var bounds := get_viewport().get_visible_rect()
+		menu_pointer = (menu_pointer + event.relative).clamp(bounds.position, bounds.end - Vector2.ONE)
+		queue_redraw()
+		if event.button_mask == 0:
+			game.home.player.look_motion(event.relative)
 	var camera := game.home.player.camera
-	var start := device.to_local(camera.project_ray_origin(event.position))
-	var direction := device.global_basis.inverse()*camera.project_ray_normal(event.position)
+	var start := device.to_local(camera.project_ray_origin(menu_pointer))
+	var direction := device.global_basis.inverse()*camera.project_ray_normal(menu_pointer)
 	if absf(direction.z) < .001:
 		return
 	var distance := (.0071-start.z)/direction.z

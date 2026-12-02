@@ -6,6 +6,9 @@ var home: Node
 const EditableWorld := preload("res://scripts/world/editable_world.gd")
 const PhoneBody := preload("res://scripts/phone/phone_body.gd")
 var doors := {}
+var equipment := {}
+var received_equipment := {}
+var equipment_holders := {}
 var doors_by_id := {}
 var door_ids := {}
 var host_supports_door_ids := false
@@ -14,6 +17,12 @@ var time_since_snapshot := 0.2
 
 func _init(world: Node) -> void:
 	home = world
+	var game = home.night_game
+	equipment = {
+		"object:house/equipment/subwoofer": game.speaker_box,
+		"object:house/equipment/deck": game.deck_crate,
+		"object:house/equipment/laptop": game.laptop_crate,
+	}
 	club_track = CLUB_TRACK.duplicate()
 	club_track.loop = true
 	for door in home.get_tree().get_nodes_in_group("map_doors"):
@@ -30,6 +39,113 @@ func door_address(door: Node3D) -> String:
 
 func resolve_door(address: String) -> Node3D:
 	return doors_by_id.get(address, doors.get(address))
+
+func equipment_snapshot() -> Dictionary:
+	var result := {}
+	var truck: Node3D = home.night_world.delivery.truck
+	for id in equipment:
+		var crate = equipment[id]
+		if not is_instance_valid(crate):
+			continue
+		var holder: int = equipment_holders.get(id, 1 if crate.carried() else 0)
+		if holder:
+			result[id] = [SpeakerBox.State.CARRIED, Transform3D.IDENTITY, false, holder]
+			continue
+		var on_truck: bool = crate.get_parent() == truck and not (crate is DeckCrate and crate.deployed())
+		var pose: Transform3D = crate.transform if on_truck else crate.global_transform
+		if crate is DeckCrate and crate.deployed():
+			pose = crate.content.global_transform
+			pose.origin.y -= crate.lift
+		result[id] = [crate.state, pose, on_truck, 0]
+	return result
+
+func apply_equipment(states: Dictionary, local_id: int) -> void:
+	var truck: Node3D = home.night_world.delivery.truck
+	for id in states:
+		var crate = equipment.get(id)
+		if not is_instance_valid(crate) or received_equipment.get(id) == states[id]:
+			continue
+		var row: Array = states[id]
+		if row[0] == SpeakerBox.State.CARRIED:
+			# Only the owner runs the local carry animation.
+			var local_carry: bool = row[3] == local_id
+			crate.state = SpeakerBox.State.CARRIED if local_carry else SpeakerBox.State.BOXED
+			crate.ride(false)
+			crate.apply_state()
+			crate.visible = local_carry
+			crate.shape.disabled = true
+		else:
+			var pose: Transform3D = truck.global_transform * row[1] if row[2] else row[1]
+			crate.place_at(pose, row[0] == SpeakerBox.State.DEPLOYED, truck if row[2] else null)
+	received_equipment = states
+
+func act_on_equipment(id: String, peer: int, feet: Vector3, pick: bool) -> void:
+	var crate = equipment.get(id)
+	if not is_instance_valid(crate):
+		return
+	if pick and crate.state != SpeakerBox.State.BOXED:
+		return
+	if not pick and (crate is DeckCrate or not crate.deployed()):
+		return
+	if equipment_holders.has(id) or peer in equipment_holders.values():
+		return
+	var eye := feet + Vector3.UP * 1.5
+	var center: Vector3 = crate.shape.global_position
+	if eye.distance_to(center) > SpeakerBox.REACH:
+		return
+	var space = home.get_world_3d().direct_space_state
+	var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, center, 1))
+	if hit.get("collider") != crate.body:
+		return
+	if not pick:
+		crate.pack()
+		return
+	equipment_holders[id] = peer
+	crate.hide()
+	crate.shape.disabled = true
+
+func place_equipment(id: String, peer: int, feet: Vector3, point: Vector3, yaw: float, unpack: bool) -> void:
+	if equipment_holders.get(id, 0) != peer or not point.is_finite() or not is_finite(yaw):
+		return
+	var eye := feet + Vector3.UP * 1.5
+	if eye.distance_to(point) > PlacementGhost.REACH:
+		return
+	var crate = equipment[id]
+	var world = home.night_world
+	if world.district_registry.district_at(point) != NightWorld.HOUSE:
+		return
+	var space = home.get_world_3d().direct_space_state
+	var ignore: Array[RID] = [crate.body.get_rid()]
+	var support := PhysicsRayQueryParameters3D.create(point + Vector3.UP * 0.06, point - Vector3.UP * 0.12, 1, ignore)
+	var hit: Dictionary = space.intersect_ray(support)
+	if hit.is_empty() or hit.normal.y < 0.9 or hit.collider is CharacterBody3D:
+		return
+	var path := PhysicsRayQueryParameters3D.create(eye, hit.position + Vector3.UP * 0.02, 1, ignore)
+	if not space.intersect_ray(path).is_empty():
+		return
+	var basis := Basis(Vector3.UP, wrapf(yaw, -PI, PI))
+	var size: Vector3 = crate.footprint(unpack)
+	var shape := BoxShape3D.new()
+	shape.size = size - Vector3.ONE * 0.04
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform = Transform3D(basis, hit.position + Vector3.UP * (size.y * 0.5 + 0.03))
+	query.collision_mask = 1
+	query.exclude = ignore
+	if not space.intersect_shape(query, 1).is_empty():
+		return
+	equipment_holders.erase(id)
+	crate.place_at(Transform3D(basis, hit.position + Vector3.UP * 0.006), unpack)
+
+func release_equipment(peer: int) -> void:
+	for id in equipment_holders.keys():
+		if equipment_holders[id] != peer:
+			continue
+		equipment_holders.erase(id)
+		var crate = equipment[id]
+		if is_instance_valid(crate):
+			crate.show()
+			crate.apply_state()
 
 func sync_due(delta: float) -> bool:
 	time_since_snapshot += delta

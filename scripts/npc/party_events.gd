@@ -109,7 +109,7 @@ func _process(delta: float) -> void:
 	for entry in environments:
 		var target := maxf(float(entry.energy), 0.62) if house_party else float(entry.energy)
 		entry.node.ambient_light_energy = lerpf(entry.node.ambient_light_energy, target, 1.0 - exp(-delta * 4.0))
-	if home.modal and not home.night_game.dj.is_open():
+	if home.modal and not home.player.phone_active and not home.night_game.dj.is_open():
 		return
 	update_streams(delta)
 	for index in range(lights.size()):

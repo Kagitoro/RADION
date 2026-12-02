@@ -498,6 +498,15 @@ func check_input_actions(errors: Array[String]) -> void:
 	Input.action_release("move_right")
 	if stick.y <= 0.0 or stick.x <= 0.0:
 		errors.append("Оси движения настроены неверно")
+	game.toggle_backpack()
+	if not game.backpack_open() or not home.modal:
+		errors.append("Инвентарь: панель не открылась в модальном режиме")
+	home._unhandled_input(key_event(KEY_ESCAPE))
+	if game.backpack_open() or game.pause_panel.visible or home.modal or home.player.paused:
+		errors.append("Инвентарь: Esc должен закрывать панель и возвращать управление")
+		game.close_backpack()
+		game.pause_panel.hide()
+		home.set_modal(false)
 	home._unhandled_input(key_event(KEY_ESCAPE))
 	if not game.pause_panel.visible or not home.modal:
 		errors.append("Esc (pause) не открывает меню паузы")

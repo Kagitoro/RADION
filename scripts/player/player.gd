@@ -125,9 +125,10 @@ const STEP_SOUNDS := {
 	"rug": [preload("res://assets/audio/footsteps/default_dirt_footstep.1.ogg"), preload("res://assets/audio/footsteps/default_dirt_footstep.2.ogg")],
 }
 var step_index := 0
-var foot_indices := PackedInt32Array()
-var previous_lead := 0.0
-var lead_velocity := 0.0
+# Contact times in seconds, measured on the DJ_Game shoe soles in each clip.
+const WALK_CONTACTS := Vector2(.32, .87)
+const RUN_CONTACTS := Vector2(.29, .66)
+var previous_gait_time := 0.0
 var gait_clip := &""
 
 func _ready() -> void:
@@ -188,11 +189,13 @@ func _physics_process(delta: float) -> void:
 			vomit()
 	if paused and not phone_active:
 		velocity = Vector3.ZERO
+		gait_clip = &""
 		return
 	if vomiting and not collapsed:
 		camera.rotation = Vector3(pitch+action_look.x,action_look.y,action_look.z)
 		camera.position = camera_rest+action_shift
 	if collapsed or vomiting:
+		gait_clip = &""
 		retch_clock += delta
 		update_body(delta)
 		velocity.y = 0.0 if is_on_floor() else velocity.y-GRAVITY*delta
@@ -531,9 +534,6 @@ func arm_basis(direction: Vector3) -> Basis:
 
 func setup_steps() -> void:
 	step_audio = AudioStreamPlayer.new()
-	if is_instance_valid(dj_rig):
-		for name in ["LeftFoot","RightFoot"]:
-			foot_indices.append(dj_rig.skeleton.find_bone(name))
 	add_child(step_audio)
 
 func update_steps(direction: Vector3) -> void:
@@ -541,21 +541,23 @@ func update_steps(direction: Vector3) -> void:
 	if airborne or not is_on_floor() or direction.length_squared()<.01 or Vector2(dx.x,dx.z).length_squared()<.000001:
 		gait_clip = &""
 		return
-	if foot_indices.size()==2 and not foot_indices.has(-1):
-		var sk: Skeleton3D = dj_rig.skeleton
-		var lead := sk.get_bone_global_pose(foot_indices[0]).origin.z - sk.get_bone_global_pose(foot_indices[1]).origin.z
-		if gait_clip != dj_rig.clip:
-			gait_clip = dj_rig.clip
-			previous_lead = lead
-			lead_velocity = 0.0
+	if is_instance_valid(dj_rig):
+		var clip := dj_rig.clip
+		if clip != &"walk" and clip != &"run":
+			gait_clip = &""
 			return
-		var change := lead - previous_lead
-		previous_lead = lead
-		if absf(change) < .0001:
+		var animator := dj_rig.animator
+		var gait_time := animator.current_animation_position
+		if gait_clip != clip:
+			gait_clip = clip
+			previous_gait_time = gait_time
 			return
-		var planted := lead_velocity * change < 0 and absf(lead) > .075
-		lead_velocity = change
-		if not planted or gait_clip not in [&"walk",&"run"]:
+		var cycle := animator.current_animation_length
+		var advance := fposmod(gait_time - previous_gait_time, cycle)
+		previous_gait_time = gait_time
+		var contacts := RUN_CONTACTS if clip == &"run" else WALK_CONTACTS
+		# Measure from the markers around the loop to handle the animation wrap.
+		if fposmod(gait_time - contacts.x, cycle) >= advance and fposmod(gait_time - contacts.y, cycle) >= advance:
 			return
 	else:
 		step_distance += Vector2(dx.x,dx.z).length()
