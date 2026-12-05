@@ -10,6 +10,7 @@ const MODELS := [
 	preload("res://assets/city/traffic/sport_coupe.glb"),
 	preload("res://assets/city/traffic/supercar.glb"),
 ]
+const COMPACT_TRIM = preload("res://assets/city/cabin/compact_trim.tscn")
 const NAMES := ["Hatchback","CityBus","Rally","Sedan","Crossover","ClassicCoupe","Supercar"]
 const SIZES := [
 	Vector3(1.82,1.48,4.10), Vector3(2.56,3.08,12.0), Vector3(1.82,1.39,4.12),
@@ -30,6 +31,7 @@ var driver: PartyGuest
 var cabin_light: OmniLight3D
 var wheel: Node3D
 var wheel_rest := Basis.IDENTITY
+var speed_display: Label3D
 var windows := 0
 var model: Node3D
 
@@ -51,6 +53,7 @@ func build(index: int, moving: bool) -> void:
 	length_m = size.z
 	model = MODELS[kind].instantiate() as Node3D
 	add_child(model)
+	speed_display = fit_compact_trim(model,kind)
 	for part_name in ["wheel_FL","wheel_FR","wheel_RL","wheel_RR"]:
 		var hub := model.find_child(part_name,true,false) as Node3D
 		if hub != null and hub.get_child_count() > 0:
@@ -62,19 +65,7 @@ func build(index: int, moving: bool) -> void:
 	wheel = model.find_child("steering_wheel",true,false) as Node3D
 	if wheel != null:
 		wheel_rest = wheel.basis
-	var glass := StandardMaterial3D.new()
-	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glass.albedo_color = Color(.44,.65,.69,.09)
-	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for item in model.find_children("*","MeshInstance3D",true,false):
-		var part := item as MeshInstance3D
-		for surface in part.mesh.get_surface_count():
-			var material := part.mesh.surface_get_material(surface)
-			if material != null and material.resource_name.to_lower().begins_with("glass"):
-				part.set_surface_override_material(surface,glass)
-				part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				windows += 1
+	windows = clear_windows(model)
 	var body: StaticBody3D = AnimatableBody3D.new() if moving else StaticBody3D.new()
 	if body is AnimatableBody3D:
 		body.sync_to_physics = false
@@ -86,6 +77,35 @@ func build(index: int, moving: bool) -> void:
 	collider.position.y = size.y*.5
 	collider.shape = box
 	body.add_child(collider)
+
+# These two LOD assets include the front buckets and dash shell only.
+static func fit_compact_trim(vehicle: Node3D, index: int) -> Label3D:
+	if index != 0 and index != 4:
+		return null
+	var trim := COMPACT_TRIM.instantiate() as Node3D
+	if index == 4:
+		trim.position = Vector3(0,.13,.04)
+	vehicle.add_child(trim)
+	for mesh: GeometryInstance3D in trim.find_children("*","GeometryInstance3D",true,false):
+		mesh.visibility_range_end = 45.0
+	return trim.get_node("Speed") as Label3D
+
+static func clear_windows(vehicle: Node3D) -> int:
+	var count := 0
+	var glass := StandardMaterial3D.new()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glass.albedo_color = Color(.44,.65,.69,.09)
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for item in vehicle.find_children("*","MeshInstance3D",true,false):
+		var part := item as MeshInstance3D
+		for surface in part.mesh.get_surface_count():
+			var material := part.mesh.surface_get_material(surface)
+			if material != null and material.resource_name.to_lower().begins_with("glass"):
+				part.set_surface_override_material(surface,glass)
+				part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				count += 1
+	return count
 
 func add_driver(index: int, assets: Dictionary) -> void:
 	driver = PartyGuest.new(4+index*2,null,assets)
@@ -113,6 +133,8 @@ func add_driver(index: int, assets: Dictionary) -> void:
 	add_child(cabin_light)
 
 func animate_wheels(step: float, steering: float, speed: float) -> void:
+	if speed_display != null:
+		speed_display.text = "%02d" % roundi(absf(speed)*3.6)
 	if motor:
 		motor.pitch_scale = .68 + .045 * kind + minf(speed, 13.0) * .035
 		motor.volume_db = -16 + minf(speed, 9.0) * .65

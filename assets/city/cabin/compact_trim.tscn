@@ -1,0 +1,52 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/city/cabin/steering_wheel.glb" id="wheel"]
+[ext_resource type="PackedScene" path="res://assets/city/cabin/bucket_seat.glb" id="seat"]
+[ext_resource type="PackedScene" path="res://assets/city/cabin/floor_console.glb" id="console"]
+[ext_resource type="PackedScene" path="res://assets/city/cabin/utility_fascia.glb" id="dash"]
+
+[sub_resource type="StandardMaterial3D" id="Rubber"]
+albedo_color = Color(0.16, 0.17, 0.18, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="Column"]
+material = SubResource("Rubber")
+size = Vector3(0.086, 0.09, 0.168)
+
+[node name="CompactTrim" type="Node3D"]
+
+[node name="Fascia" parent="." instance=ExtResource("dash")]
+position = Vector3(0, 0.886, 0.095)
+scale = Vector3(0.91, 0.80, 0.79)
+
+[node name="Column" type="MeshInstance3D" parent="."]
+position = Vector3(0.36, 0.879, 0.035)
+mesh = SubResource("Column")
+
+[node name="steering_wheel" type="Node3D" parent="."]
+position = Vector3(0.36, 0.923, -0.058)
+rotation = Vector3(1.31, 0, 0)
+
+[node name="Rim" parent="steering_wheel" instance=ExtResource("wheel")]
+rotation = Vector3(-1.5707963, 0, 0)
+
+[node name="Console" parent="." instance=ExtResource("console")]
+position = Vector3(0, 0.456, -0.148)
+scale = Vector3(0.90, 0.90, 0.85)
+
+[node name="RearLeft" parent="." instance=ExtResource("seat")]
+position = Vector3(0.34, 0.472, -1.053)
+scale = Vector3(1.09, 0.91, 0.87)
+
+[node name="RearRight" parent="." instance=ExtResource("seat")]
+position = Vector3(-0.34, 0.472, -1.053)
+scale = Vector3(1.09, 0.91, 0.87)
+
+[node name="Speed" type="Label3D" parent="."]
+position = Vector3(0.355, 0.968, 0.026)
+rotation = Vector3(0, 3.14159265, 0)
+pixel_size = 0.00048
+font_size = 32
+outline_size = 0
+modulate = Color(0.91, 0.81, 0.61, 1)
+text = "00"

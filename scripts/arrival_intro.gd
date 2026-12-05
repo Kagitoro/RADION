@@ -7,6 +7,7 @@ const STREET_BED = preload("res://assets/story/ambience/street.mp3")
 const ENGINE_BED = preload("res://assets/story/ambience/engine.mp3")
 const DOOR_THUD = preload("res://assets/story/ambience/door.mp3")
 const CLUB_BED = preload("res://assets/story/ambience/club_outside.mp3")
+const KirPerformer = preload("res://scripts/models/kir_story_model.gd")
 const Cabin = preload("res://scripts/arrival_cabin.gd")
 const PhoneUI = preload("res://scripts/phone/arrival_phone_ui.gd")
 const Highway = preload("res://scripts/arrival_highway.gd")
@@ -97,7 +98,7 @@ var exit_steps: AudioStreamPlayer3D
 const KEY_EYE := Vector3(-4.18,1.59,-.27)
 const HOUSE_WALK_START := Vector3(-5.75,0,.60)
 const HOUSE_WALK_END := Vector3(-2.67,0,.75)
-const FIRST_PARK := Vector3(-10.0,0,-1.50)
+const FIRST_PARK := Vector3(-11.55,0,-1.50)
 const FIRST_KIR := Vector3(-8.24,0,1.12)
 const FIRST_EYE := Vector3(-9.80,1.64,1.15)
 var arrival_car: Node3D
@@ -347,9 +348,11 @@ func start(is_replay: bool = false) -> void:
 	cabin = Cabin.new()
 	home.night_world.street.add_child(cabin)
 	cabin.position = arrival_car.position
-	cabin.build(home.night_world)
+	cabin.build(home.night_world,arrival_car.get_node("KirPickup"))
 	build_city_entry()
 	friend = PartyGuest.new(12,null,home.party.psx_assets)
+	KirPerformer.replace_on(friend)
+	friend.imported_model.connect_voice(voice)
 	home.night_world.street.add_child(friend)
 	friend.name_tag.hide()
 	home.night_world.point_light(friend,Vector3(0,1.8,-.82),Color("#f5c7a8"),.68,2.7)
@@ -490,6 +493,7 @@ func advance_line() -> void:
 		return
 	if line+1==EXIT_LINE:
 		engine.stop()
+		home.night_world.district.arrival_z = INF
 	if LINES[line][0]!=LINES[line+1][0] and LINES[line+1][0]!=1 and line!=EXIT_LINE and line<KEY_LINE:
 		opening_fade = .15
 	line += 1
@@ -562,6 +566,15 @@ func _process(delta: float) -> void:
 
 func update_shot(delta: float) -> void:
 	var shot: int = LINES[line][0]
+	var performer := (cabin.driver.imported_model if shot <= 1 else friend.imported_model) as KirPerformer
+	var cue: String = LINES[line][4]
+	var voice_time := elapsed-voice_lead
+	if performer:
+		performer.dialogue_expression(cue,voice_time)
+	var exterior := line == 0 and elapsed < EXTERIOR_END
+	var body_parent: Node3D = arrival_car if exterior else cabin
+	if cabin.car.get_parent() != body_parent:
+		cabin.car.reparent(body_parent,false)
 	if line==EXIT_LINE:
 		update_first_exit(delta)
 		return
@@ -574,16 +587,18 @@ func update_shot(delta: float) -> void:
 		speed *= lerpf(.20,1.0,smoothstep(0.0,6.5,17.9-cabin.position.z))
 		if line==7:
 			speed = lerpf(speed,.65,smoothstep(0.0,line_duration,elapsed))
-		cabin.position.z += speed*delta
-		if cabin.position.z>17.9:
-			cabin.position.z = 17.9
+		var travel := minf(speed * delta, maxf(0.0, 17.9 - cabin.position.z))
+		var step := home.night_world.district.advance_arrival(cabin.position.z, travel, delta)
+		cabin.position.z += step
+		if delta > 0:
+			speed = step / delta
+			cabin.speed_display.text = "%02d" % roundi(speed * 3.6)
 		cabin.position.x = Highway.LANE_X+sin(driving_clock*.56)*.072
 		cabin.position.y = sin(driving_clock*5.6)*.002
 		cabin.rotation.y = cos(driving_clock*.56)*.013
 		arrival_car.position = cabin.position
 		arrival_car.rotation.y = cabin.rotation.y
 		headlight_mount.transform = cabin.transform
-		var exterior := line==0 and elapsed<EXTERIOR_END
 		arrival_car.visible = exterior
 		cabin.visible = not exterior
 		for light in headlights:
@@ -593,6 +608,7 @@ func update_shot(delta: float) -> void:
 		var engine_db := -13.0 if exterior else (-32.0 if sleeping else (-27.0 if voice.playing else -20.0))
 		engine.volume_db = move_toward(engine.volume_db,engine_db,delta*19.0)
 		if exterior:
+			cabin.update_pose(delta,driving_clock,PhoneUI.Page.OFF,0,Vector2.ZERO,0,0,false)
 			for wheel_node in arrival_wheels:
 				wheel_node.rotate_x(delta*speed/.44)
 			camera.fov = 55.0
@@ -622,7 +638,14 @@ func update_shot(delta: float) -> void:
 				var press := smoothstep(at-.13, at, elapsed) * (1.0-smoothstep(at+.05, at+.19, elapsed))
 				touch = maxf(touch, press)
 				previous = at
-		cabin.update_pose(delta,driving_clock,phone_view,clampf(clip_time/maxf(.1,clip_length),0,1),tap_position,reach,touch,wake_voice.playing or (LINES[line][2]=="Kir" and voice.playing))
+		var driving_cue := cue
+		var delivery_time := voice_time
+		if wake_voice.playing:
+			driving_cue = "acted_wakeup"
+			delivery_time = wake_voice.get_playback_position()
+		elif voice.playing:
+			delivery_time = voice.get_playback_position()+AudioServer.get_time_since_last_mix()
+		cabin.update_pose(delta,driving_clock,phone_view,clampf(clip_time/maxf(.1,clip_length),0,1),tap_position,reach,touch,wake_voice.playing or (LINES[line][2]=="Kir" and voice.playing),driving_cue,delivery_time)
 		var look := smoothstep(0.0,1.0,cabin.phone_amount)
 		var sleepy := 1.0-smoothstep(6.55,10.0,elapsed) if line==0 else 0.0
 		var base_eye := Cabin.EYE+Vector3(-sleepy*.11,sin(driving_clock*2.5)*.004-sleepy*.18,-sleepy*.07)+Vector3(0,-.033,.046)*look
@@ -639,13 +662,13 @@ func update_shot(delta: float) -> void:
 		for light in headlights:
 			light.hide()
 		camera.fov = 55.0
-		arrival_car.position = Vector3(-11.55,0,.55)
+		arrival_car.position = FIRST_PARK
+		arrival_car.rotation = Vector3.ZERO
 		friend.show()
 		if shot==2:
 			arrival_car.hide()
 			cabin.position = FIRST_PARK
 			cabin.show()
-			cabin.parked_details.show()
 			cabin.driver.hide()
 			cabin.set_exit_doors(0,0)
 			friend.position = FIRST_KIR
@@ -654,22 +677,22 @@ func update_shot(delta: float) -> void:
 		elif shot in [3,4]:
 			var venue := home.club
 			arrival_car.hide()
-			friend.position = venue.to_global(Vector3(-5.86,0,7.22))-origin
+			friend.position = venue.to_global(Vector3(-6.58,0,7.32))-origin
 			var guard := venue.staff[2] as PartyGuest
 			var turn := guard.position.direction_to(venue.to_local(origin+friend.position))
 			guard.rotation.y = lerp_angle(guard.rotation.y,atan2(-turn.x,-turn.z),minf(1.0,delta*2.3))
 			if shot==3:
 				eye = venue.to_global(Vector3(-6.60+motion*.18,1.88,9.76))-origin
-				focus = venue.to_global(Vector3(-4.38,1.89,5.87))-origin
+				camera.fov = 49.0
+				focus = friend.global_position.lerp(guard.global_position,.51)-origin+Vector3.UP*1.44
 			else:
-				eye = venue.to_global(Vector3(-4.56,1.68,7.82+motion*.15))-origin
+				eye = venue.to_global(Vector3(-5.28,1.68,7.92+motion*.15))-origin
 				focus = friend.position+Vector3.UP*1.46
 		else:
 			arrival_car.hide()
 			cabin.position = FIRST_PARK
 			cabin.rotation = Vector3.ZERO
 			cabin.show()
-			cabin.parked_details.show()
 			cabin.driver.hide()
 			cabin.set_exit_doors(0.0,0.0)
 			friend.position = HOUSE_WALK_END
@@ -687,41 +710,45 @@ func update_shot(delta: float) -> void:
 		var direction := friend.position.direction_to(eye)
 		var face_player := atan2(-direction.x,-direction.z)
 		friend.rotation.y = face_player
+		var gesture_target := Vector3.ZERO
+		if LINES[line][4] == "acted_slot":
+			gesture_target = home.club.staff[2].global_position+Vector3.UP*1.39
+			var toward_door := friend.global_position.direction_to(gesture_target)
+			var turn := smoothstep(.03,.60,elapsed)*(1.0-smoothstep(1.40,2.26,elapsed))
+			friend.rotation.y = lerp_angle(face_player,atan2(-toward_door.x,-toward_door.z),turn*.58)
 		if line==KEY_LINE:
 			var forward := HOUSE_WALK_START.direction_to(HOUSE_WALK_END)
 			var face_house := atan2(-forward.x,-forward.z)
 			friend.rotation.y = lerp_angle(face_house,face_player,smoothstep(2.45,3.08,elapsed))
-		var rig := friend.imported_model as GuestModel
+		var rig := friend.imported_model as KirPerformer
 		if rig != null:
+			rig.speaking = LINES[line][2]=="Kir" and voice.playing
 			rig.pose(delta,line==KEY_LINE and elapsed<2.9,1.0,false,0.0)
-			if line in [9,11,13,KEY_LINE,18,19,21] and rig.arms.size()==2:
-				var gesture := sin(clampf(elapsed/2.2,0.0,1.0)*PI)
-				var held := Vector3(.28,1.31,.43) if line==KEY_LINE else Vector3(.36,1.23,.32)
-				var wrist := Vector3(.18,.87,.10).lerp(held,gesture if line!=KEY_LINE else smoothstep(2.9,3.8,elapsed))
-				rig.point_arm(rig.arms[0],wrist,Vector3(.85,-.4,-.15))
-				if key_prop.visible:
-					var hand := rig.skeleton.get_bone_global_pose(rig.arms[0].z)
-					var pinch := rig.skeleton.to_global(hand*Vector3(.016,.107,-.012))
-					var lower := smoothstep(4.10,5.05,elapsed)
-					var reach := smoothstep(3.12,3.90,elapsed)
-					var forward := eye.direction_to(focus)
-					var right := forward.cross(Vector3.UP).normalized()
-					var shoulder := origin+eye+right*.21-Vector3.UP*.31
-					var rest := shoulder+forward*.22-Vector3.UP*.48
-					var receive := rest.lerp(pinch,reach).lerp(rest,lower)
-					receive.y += sin(PI*reach)*.075*(1.0-lower)
-					var arm_direction := shoulder.direction_to(receive)
-					var hand_basis := Basis.looking_at(arm_direction).rotated(arm_direction,-.39)
-					var grip := Vector3(-.017,.018,-.133)
-					receiving_hand.global_transform = Transform3D(hand_basis,receive-hand_basis*grip)
-					receiving_hand.visible = elapsed>=3.12 and lower<.99
-					if elapsed>=3.70 and receiving_hand.pose_to!="pinch":
-						receiving_hand.set_pose("pinch",.20)
-					key_prop.global_position = pinch if elapsed<3.90 else receiving_hand.to_global(grip)
-					key_prop.rotation = Vector3(.08,.16,-.27*lower)
-					focus = focus.lerp(key_prop.global_position-origin+Vector3.UP*.08,.65*smoothstep(3.05,3.72,elapsed)*(1.0-smoothstep(4.18,5.10,elapsed)))
-					if lower>=.99:
-						key_prop.hide()
+			if line != KEY_LINE or elapsed > 2.90:
+				rig.attend_to(origin+eye,cue,voice_time)
+			rig.dialogue_gesture(cue,elapsed,gesture_target)
+			if key_prop.visible:
+				var pinch := rig.key_contact()
+				var lower := smoothstep(4.10,5.05,elapsed)
+				var reach := smoothstep(3.12,3.90,elapsed)
+				var forward := eye.direction_to(focus)
+				var right := forward.cross(Vector3.UP).normalized()
+				var shoulder := origin+eye+right*.21-Vector3.UP*.31
+				var rest := shoulder+forward*.22-Vector3.UP*.48
+				var receive := rest.lerp(pinch,reach).lerp(rest,lower)
+				receive.y += sin(PI*reach)*.075*(1.0-lower)
+				var arm_direction := shoulder.direction_to(receive)
+				var hand_basis := Basis.looking_at(arm_direction).rotated(arm_direction,-.39)
+				var grip := Vector3(-.017,.018,-.133)
+				receiving_hand.global_transform = Transform3D(hand_basis,receive-hand_basis*grip)
+				receiving_hand.visible = elapsed>=3.12 and lower<.99
+				if elapsed>=3.70 and receiving_hand.pose_to!="pinch":
+					receiving_hand.set_pose("pinch",.20)
+				key_prop.global_position = (pinch if elapsed<3.90 else receiving_hand.to_global(grip))-Vector3.UP*.012
+				key_prop.rotation = Vector3(.08,.16,-.27*lower)
+				focus = focus.lerp(key_prop.global_position-origin+Vector3.UP*.08,.65*smoothstep(3.05,3.72,elapsed)*(1.0-smoothstep(4.18,5.10,elapsed)))
+				if lower>=.99:
+					key_prop.hide()
 		else:
 			friend.pose(delta,0.0,false)
 	camera.global_position = origin+eye
@@ -733,9 +760,10 @@ func update_first_exit(delta: float) -> void:
 	var stop := smoothstep(0.0,1.24,elapsed)
 	cabin.position = FIRST_PARK+Vector3(0,0,-2.1*(1.0-stop))
 	cabin.rotation = Vector3.ZERO
+	var t := clampf(elapsed / 1.24,0,1)
+	cabin.speed_display.text = "%02d" % roundi(3.6 * 2.1 / 1.24 * 6.0 * t * (1.0-t))
 	cabin.show()
-	cabin.parked_details.show()
-	arrival_car.position = cabin.position
+	arrival_car.transform = cabin.transform
 	arrival_car.hide()
 	headlight_mount.transform = cabin.transform
 	for light in headlights:
@@ -807,6 +835,7 @@ func finish() -> void:
 	if not active:
 		return
 	active = false
+	home.night_world.district.arrival_z = INF
 	voice.stop()
 	wake_voice.stop()
 	ringtone.stop()

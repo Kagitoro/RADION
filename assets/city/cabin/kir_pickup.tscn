@@ -1,0 +1,331 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/city/cabin/kir_pickup_shell.glb" id="kir_pickup_shell"]
+[ext_resource type="PackedScene" path="res://assets/city/cabin/utility_fascia.glb" id="utility_fascia"]
+[ext_resource type="PackedScene" path="res://assets/city/cabin/floor_console.glb" id="floor_console"]
+[ext_resource type="PackedScene" path="res://assets/city/cabin/bucket_seat.glb" id="bucket_seat"]
+[ext_resource type="PackedScene" path="res://assets/city/cabin/door_card.glb" id="door_card"]
+
+[ext_resource type="PackedScene" path="res://assets/city/cabin/steering_wheel.glb" id="wheel"]
+[ext_resource type="PackedScene" path="res://assets/city/cabin/door_skin.glb" id="skin"]
+
+[sub_resource type="StandardMaterial3D" id="Paint"]
+albedo_color = Color(1, 0.601, 0.283, 1)
+roughness = 0.74
+
+[sub_resource type="StandardMaterial3D" id="Vinyl"]
+albedo_color = Color(0.052, 0.05, 0.05, 1)
+roughness = 0.74
+
+[sub_resource type="StandardMaterial3D" id="Rubber"]
+albedo_color = Color(0.022, 0.024, 0.027, 1)
+roughness = 0.74
+
+[sub_resource type="StandardMaterial3D" id="Bright"]
+albedo_color = Color(0.41, 0.45, 0.45, 1)
+roughness = 0.74
+
+[sub_resource type="StandardMaterial3D" id="Lining"]
+albedo_color = Color(0.16, 0.15, 0.13, 1)
+roughness = 0.74
+
+[sub_resource type="StandardMaterial3D" id="Glass"]
+albedo_color = Color(0.37, 0.55, 0.61, 0.045)
+roughness = 0.74
+transparency = 1
+cull_mode = 2
+shading_mode = 0
+
+[sub_resource type="StandardMaterial3D" id="Mirror"]
+albedo_color = Color(0.24, 0.30, 0.33, 1)
+roughness = 0.16
+metallic = 0.82
+
+[sub_resource type="BoxMesh" id="Box0"]
+material = SubResource("Vinyl")
+size = Vector3(1.822, 0.095, 1.94)
+
+[sub_resource type="BoxMesh" id="Box1"]
+material = SubResource("Paint")
+size = Vector3(1.84, 0.56, 0.09)
+
+[sub_resource type="BoxMesh" id="Box2"]
+material = SubResource("Lining")
+size = Vector3(1.72, 0.034, 1.91)
+
+[sub_resource type="BoxMesh" id="Box3"]
+material = SubResource("Glass")
+size = Vector3(1.66, 0.609, 0.006)
+
+[sub_resource type="BoxMesh" id="Box4"]
+material = SubResource("Glass")
+size = Vector3(1.693, 0.66, 0.007)
+
+[sub_resource type="BoxMesh" id="Box5"]
+material = SubResource("Vinyl")
+size = Vector3(0.087, 0.681, 0.09)
+
+[sub_resource type="BoxMesh" id="Box6"]
+material = SubResource("Vinyl")
+size = Vector3(0.068, 0.69, 0.068)
+
+[sub_resource type="BoxMesh" id="Box8"]
+material = SubResource("Rubber")
+size = Vector3(0.09, 0.04, 1.7)
+
+[sub_resource type="BoxMesh" id="Box9"]
+material = SubResource("Glass")
+size = Vector3(0.006, 0.57, 1.64)
+
+[sub_resource type="BoxMesh" id="Box10"]
+material = SubResource("Rubber")
+size = Vector3(0.041, 0.651, 0.042)
+
+[sub_resource type="BoxMesh" id="Box11"]
+material = SubResource("Rubber")
+size = Vector3(0.048, 0.033, 1.68)
+
+[sub_resource type="BoxMesh" id="Box12"]
+material = SubResource("Rubber")
+size = Vector3(0.15, 0.03, 0.035)
+
+[sub_resource type="BoxMesh" id="Box13"]
+material = SubResource("Vinyl")
+size = Vector3(0.157, 0.09, 0.075)
+
+[sub_resource type="BoxMesh" id="Box14"]
+material = SubResource("Mirror")
+size = Vector3(0.138, 0.071, 0.01)
+
+[sub_resource type="BoxMesh" id="Box15"]
+material = SubResource("Rubber")
+size = Vector3(0.031, 0.035, 0.146)
+
+[sub_resource type="BoxMesh" id="Box17"]
+material = SubResource("Rubber")
+size = Vector3(0.035, 0.089, 0.047)
+
+[sub_resource type="BoxMesh" id="Box18"]
+material = SubResource("Rubber")
+size = Vector3(0.245, 0.073, 0.043)
+
+[sub_resource type="BoxMesh" id="Box19"]
+material = SubResource("Mirror")
+size = Vector3(0.224, 0.054, 0.008)
+
+[sub_resource type="BoxMesh" id="Box23"]
+material = SubResource("Vinyl")
+size = Vector3(0.09, 0.082, 0.246)
+
+[sub_resource type="BoxMesh" id="Box24"]
+material = SubResource("Rubber")
+size = Vector3(0.096, 0.095, 0.034)
+
+[sub_resource type="BoxMesh" id="Box25"]
+material = SubResource("Rubber")
+size = Vector3(0.058, 0.095, 0.034)
+
+[sub_resource type="BoxMesh" id="RoofRail"]
+material = SubResource("Lining")
+size = Vector3(0.116, 0.068, 1.987)
+
+[node name="KirPickup" type="Node3D"]
+
+[node name="Body" parent="." instance=ExtResource("kir_pickup_shell")]
+position = Vector3(0, 0, 0)
+scale = Vector3(1, 1, 1)
+
+[node name="Fascia" parent="." instance=ExtResource("utility_fascia")]
+position = Vector3(0, 0.974, 0.437)
+scale = Vector3(1.11, 1.05, 1)
+
+[node name="Tunnel" parent="." instance=ExtResource("floor_console")]
+position = Vector3(0, 0.639, -0.008)
+scale = Vector3(1.15, 1.15, 1.49)
+
+[node name="PassengerSeat" parent="." instance=ExtResource("bucket_seat")]
+position = Vector3(-0.45, 0.604, -0.51)
+scale = Vector3(1.12, 1.23, 1.45)
+
+[node name="DriverSeat" parent="." instance=ExtResource("bucket_seat")]
+position = Vector3(0.45, 0.604, -0.51)
+scale = Vector3(1.12, 1.23, 1.45)
+
+[node name="Carpet" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.459, -0.01)
+mesh = SubResource("Box0")
+
+[node name="CabBack" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.765, -0.956)
+mesh = SubResource("Box1")
+
+[node name="Headlining" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.686, -0.085)
+mesh = SubResource("Box2")
+
+[node name="RearGlass" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.364, -0.945)
+mesh = SubResource("Box3")
+cast_shadow = 0
+
+[node name="Windscreen" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.376, 0.879)
+rotation = Vector3(-0.29, 0, 0)
+mesh = SubResource("Box4")
+cast_shadow = 0
+
+[node name="PassengerRearPillar" type="MeshInstance3D" parent="."]
+position = Vector3(-0.838, 1.36, -0.933)
+mesh = SubResource("Box5")
+
+[node name="PassengerFrontPillar" type="MeshInstance3D" parent="."]
+position = Vector3(-0.846, 1.374, 0.878)
+rotation = Vector3(-0.29, 0, 0)
+mesh = SubResource("Box6")
+
+[node name="PassengerDoor" type="Node3D" parent="."]
+position = Vector3(-0.915, 0, 0.8)
+
+[node name="DoorSkin" parent="PassengerDoor" instance=ExtResource("skin")]
+scale = Vector3(-1, 1, 1)
+
+[node name="BeltRail" type="MeshInstance3D" parent="PassengerDoor"]
+position = Vector3(0, 1.055, -0.853)
+mesh = SubResource("Box8")
+
+[node name="OpeningGlass" type="MeshInstance3D" parent="PassengerDoor"]
+position = Vector3(0, 1.368, -0.853)
+mesh = SubResource("Box9")
+cast_shadow = 0
+
+[node name="RearFrame" type="MeshInstance3D" parent="PassengerDoor"]
+position = Vector3(0, 1.38, -1.68)
+mesh = SubResource("Box10")
+
+[node name="UpperFrame" type="MeshInstance3D" parent="PassengerDoor"]
+position = Vector3(0, 1.665, -0.855)
+mesh = SubResource("Box11")
+
+[node name="MirrorStem" type="MeshInstance3D" parent="PassengerDoor"]
+position = Vector3(-0.065, 1.12, -0.104)
+mesh = SubResource("Box12")
+
+[node name="MirrorHousing" type="MeshInstance3D" parent="PassengerDoor"]
+position = Vector3(-0.144, 1.156, -0.104)
+mesh = SubResource("Box13")
+
+[node name="MirrorGlass" type="MeshInstance3D" parent="PassengerDoor"]
+position = Vector3(-0.144, 1.156, -0.145)
+mesh = SubResource("Box14")
+
+[node name="OutsideHandle" type="MeshInstance3D" parent="PassengerDoor"]
+position = Vector3(-0.05, 0.967, -1.24)
+mesh = SubResource("Box15")
+
+[node name="DoorCard" parent="PassengerDoor" instance=ExtResource("door_card")]
+position = Vector3(0.046, 0.773, -1.241)
+scale = Vector3(-1, 1.05, 1.23)
+
+[node name="DriverRearPillar" type="MeshInstance3D" parent="."]
+position = Vector3(0.838, 1.36, -0.933)
+mesh = SubResource("Box5")
+
+[node name="DriverFrontPillar" type="MeshInstance3D" parent="."]
+position = Vector3(0.846, 1.374, 0.878)
+rotation = Vector3(-0.29, 0, 0)
+mesh = SubResource("Box6")
+
+[node name="DriverDoor" type="Node3D" parent="."]
+position = Vector3(0.915, 0, 0.8)
+
+[node name="DoorSkin" parent="DriverDoor" instance=ExtResource("skin")]
+scale = Vector3(1, 1, 1)
+
+[node name="BeltRail" type="MeshInstance3D" parent="DriverDoor"]
+position = Vector3(0, 1.055, -0.853)
+mesh = SubResource("Box8")
+
+[node name="OpeningGlass" type="MeshInstance3D" parent="DriverDoor"]
+position = Vector3(0, 1.368, -0.853)
+mesh = SubResource("Box9")
+cast_shadow = 0
+
+[node name="RearFrame" type="MeshInstance3D" parent="DriverDoor"]
+position = Vector3(0, 1.38, -1.68)
+mesh = SubResource("Box10")
+
+[node name="UpperFrame" type="MeshInstance3D" parent="DriverDoor"]
+position = Vector3(0, 1.665, -0.855)
+mesh = SubResource("Box11")
+
+[node name="MirrorStem" type="MeshInstance3D" parent="DriverDoor"]
+position = Vector3(0.065, 1.12, -0.104)
+mesh = SubResource("Box12")
+
+[node name="MirrorHousing" type="MeshInstance3D" parent="DriverDoor"]
+position = Vector3(0.144, 1.156, -0.104)
+mesh = SubResource("Box13")
+
+[node name="MirrorGlass" type="MeshInstance3D" parent="DriverDoor"]
+position = Vector3(0.144, 1.156, -0.145)
+mesh = SubResource("Box14")
+
+[node name="OutsideHandle" type="MeshInstance3D" parent="DriverDoor"]
+position = Vector3(0.05, 0.967, -1.24)
+mesh = SubResource("Box15")
+
+[node name="DoorCard" parent="DriverDoor" instance=ExtResource("door_card")]
+position = Vector3(-0.046, 0.773, -1.241)
+scale = Vector3(1, 1.05, 1.23)
+
+[node name="MirrorFoot" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.644, 0.729)
+mesh = SubResource("Box17")
+
+[node name="RearviewMirror" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.599, 0.707)
+mesh = SubResource("Box18")
+
+[node name="RearviewGlass" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.598, 0.683)
+mesh = SubResource("Box19")
+
+[node name="SteeringColumn" type="Node3D" parent="."]
+position = Vector3(0.43, 1.03, 0.225)
+rotation = Vector3(1.319468914507713, 0, 0)
+
+[node name="SteeringWheel" type="Node3D" parent="SteeringColumn"]
+
+[node name="Rim" parent="SteeringColumn/SteeringWheel" instance=ExtResource("wheel")]
+rotation = Vector3(-1.5707963, 0, 0)
+
+[node name="ColumnShroud" type="MeshInstance3D" parent="."]
+position = Vector3(0.43, 0.986, 0.336)
+mesh = SubResource("Box23")
+
+[node name="Brake" type="MeshInstance3D" parent="."]
+position = Vector3(0.45, 0.591, 0.434)
+rotation = Vector3(-0.25, 0, 0)
+mesh = SubResource("Box24")
+
+[node name="Accelerator" type="MeshInstance3D" parent="."]
+position = Vector3(0.282, 0.591, 0.434)
+rotation = Vector3(-0.25, 0, 0)
+mesh = SubResource("Box25")
+
+[node name="Speed" type="Label3D" parent="."]
+position = Vector3(0.431, 1.079, 0.35)
+rotation = Vector3(0, 3.141592653589793, 0)
+pixel_size = 0.00059
+font_size = 32
+outline_size = 0
+text = "00"
+modulate = Color(0.91, 0.81, 0.61, 1)
+
+[node name="PassengerRoofRail" type="MeshInstance3D" parent="."]
+position = Vector3(-0.86, 1.696, -0.075)
+mesh = SubResource("RoofRail")
+
+[node name="DriverRoofRail" type="MeshInstance3D" parent="."]
+position = Vector3(0.86, 1.696, -0.075)
+mesh = SubResource("RoofRail")

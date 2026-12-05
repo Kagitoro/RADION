@@ -536,6 +536,7 @@ func check_intro() -> void:
 	expect(intro.layer.visible, "Интро: оверлей не показывается")
 	expect(intro.dialogue.size() == intro.LINES.size()-1, "Интро: отсутствуют звуковые дорожки")
 	expect(intro.arrival_car.visible and not intro.cabin.visible, "Интро: нет внешнего кадра на трассе")
+	check_arrival_lanes(intro)
 	var car_start := intro.cabin.position.z
 	await wait(.24)
 	expect(intro.cabin.position.z-car_start>2.0, "Интро: машина не едет по трассе")
@@ -579,6 +580,7 @@ func check_intro() -> void:
 	expect(not intro.subtitle.text.is_empty() and not intro.speaker.text.is_empty(), "Интро: субтитры не показываются")
 	while intro.line<intro.EXIT_LINE:
 		intro.advance_line()
+	check_arrival_parking(intro)
 	expect(intro.LINES[intro.EXIT_LINE-1][0]==1 and intro.LINES[intro.EXIT_LINE+1][4]=="acted_door", "Интро: выход должен быть перед первым разговором снаружи")
 	intro.elapsed = 2.24
 	await wait(.16)
@@ -605,6 +607,86 @@ func check_intro() -> void:
 	await wait(.2)
 	expect(not intro.active and not home.modal, "Интро: не завершается")
 	expect(home.hud.root.visible, "Интро: после завершения скрыт HUD")
+
+func check_arrival_lanes(intro: ArrivalIntro) -> void:
+	var district := home.night_world.district
+	var street := home.night_world.street
+	var pickup_width: float = NightDistrict.CAR_SIZES[1].x
+	# Leave room for the slight sway and yaw of the moving pickup.
+	var pickup_edge := intro.Highway.LANE_X + pickup_width*.5 + .15
+	for entry in district.traffic:
+		var car: NightDistrict.Fleet = entry.car
+		var saved := car.transform
+		var closest_edge := INF
+		var box: Vector3 = car.SIZES[car.kind]
+		var west_curb_clear := true
+		# Sweep the entire loop so timing, braking or camera culling cannot mask an overlap.
+		for sample in range(ceili(district.route_length / .25)):
+			var distance := sample * .25
+			district.place_traffic_car(car, distance)
+			var pose := street.global_transform.affine_inverse() * car.global_transform
+			var half_width := (absf(pose.basis.x.x)*box.x + absf(pose.basis.z.x)*box.z)*.5
+			if car.length_m >= district.WIDE_TURN_LENGTH and pose.origin.x < -40:
+				var footprint := PackedVector2Array()
+				for corner in [Vector2(-1,-1), Vector2(1,-1), Vector2(1,1), Vector2(-1,1)]:
+					var point: Vector3 = pose * Vector3(corner.x*box.x*.5, 0, corner.y*box.z*.5)
+					footprint.append(Vector2(point.x, point.z))
+				for sidewalk in NightDistrict.WALKS:
+					var walk: Rect2 = sidewalk.grow(.17)
+					var curb := PackedVector2Array([walk.position, Vector2(walk.end.x,walk.position.y), walk.end, Vector2(walk.position.x,walk.end.y)])
+					if not Geometry2D.intersect_polygons(footprint, curb).is_empty():
+						west_curb_clear = false
+				var controlled_turn := false
+				for offset in district.west_junction_offsets:
+					if absf(distance-offset) < district.JUNCTION_HALF_SPAN:
+						controlled_turn = true
+				if controlled_turn:
+					continue
+			closest_edge = minf(closest_edge, pose.origin.x - half_width)
+		car.transform = saved
+		expect(closest_edge > pickup_edge, "Интро: %s заходит в полосу пикапа" % car.name)
+		expect(west_curb_clear, "Интро: автобус задевает тротуар на западном проспекте")
+	check_arrival_yield(district)
+
+func check_arrival_yield(district: NightDistrict) -> void:
+	var fleet := district.traffic
+	var bus := fleet[1].duplicate()
+	var saved_pose: Transform3D = bus.car.transform
+	var saved_z := district.arrival_z
+	district.traffic = [bus]
+	for junction in district.west_junction_offsets.size():
+		var offset := district.west_junction_offsets[junction]
+		var stop_z: float = district.TRAFFIC_ROUTE[2+junction].z - district.JUNCTION_HALF_SPAN
+		bus.distance = offset
+		expect(district.advance_arrival(stop_z, 8, .25) == 0, "Интро: пикап не уступил поворачивающему автобусу")
+		bus.distance = offset - district.JUNCTION_HALF_SPAN
+		bus.speed = 4.0
+		expect(district.advance_arrival(stop_z, 8, .25) > 0, "Интро: пикап не поехал через свободный перекрёсток")
+		district.step_traffic(.25, Vector3.UP*100, true)
+		expect(absf(bus.distance - (offset-district.JUNCTION_HALF_SPAN)) < .001, "Интро: автобус начал поворот перед пикапом")
+		district.arrival_z = INF
+		district.step_traffic(.25, Vector3.UP*100, true)
+		expect(bus.distance > offset-district.JUNCTION_HALF_SPAN+.01, "Интро: автобус не продолжил движение")
+	district.arrival_z = saved_z
+	district.traffic = fleet
+	bus.car.transform = saved_pose
+
+func check_arrival_parking(intro: ArrivalIntro) -> void:
+	intro.elapsed = 0.0
+	intro.update_shot(0.0)
+	var start := intro.cabin.global_position
+	intro.elapsed = 1.24
+	intro.update_shot(0.0)
+	var finish := intro.cabin.global_position
+	var size: Vector3 = NightDistrict.CAR_SIZES[1]
+	var swept := BoxShape3D.new()
+	swept.size = size + Vector3.BACK * start.distance_to(finish)
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = swept
+	query.collision_mask = 1
+	query.transform = Transform3D(intro.cabin.global_basis, (start+finish)*.5 + Vector3.UP*size.y*.5)
+	for hit in home.get_world_3d().direct_space_state.intersect_shape(query):
+		expect(not hit.collider.get_parent() is NightDistrict.Fleet, "Интро: парковочный манёвр пересекает стоящую машину")
 
 func check_story_entry() -> void:
 	var intro := home.night_game.intro

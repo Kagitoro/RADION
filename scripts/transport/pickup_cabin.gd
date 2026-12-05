@@ -3,7 +3,11 @@ extends Node3D
 const PAINT := Color("#d8d4c8")
 const TRIM := Color("#44484a")
 const RUBBER := Color("#262930")
-const FABRIC := Color("#474956")
+const SEAT = preload("res://assets/city/cabin/bucket_seat.glb")
+const DASH = preload("res://assets/city/cabin/utility_fascia.glb")
+const STEERING = preload("res://assets/city/cabin/steering_wheel.glb")
+const CONSOLE = preload("res://assets/city/cabin/floor_console.glb")
+const DOOR_CARD = preload("res://assets/city/cabin/door_card.glb")
 const EYES := [
 	Vector3(.40,1.69,.38), Vector3(-.40,1.69,.38),
 	Vector3(-.40,1.70,-.23), Vector3(.40,1.70,-.23),
@@ -42,38 +46,36 @@ func build(model: Node3D) -> void:
 			block(self,Vector3(side*.85,1.26,handle_z),Vector3(.033,.034,.125),RUBBER)
 		block(self,Vector3(side*.853,1.153,.073),Vector3(.012,.37,.017),TRIM)
 		block(self,Vector3(side*.855,.98,.34),Vector3(.013,.067,1.43),TRIM)
-		block(self,Vector3(x*.94,1.30,.46),Vector3(.06,.052,.34),RUBBER)
-		block(self,Vector3(x*.94,1.30,-.23),Vector3(.06,.052,.26),RUBBER)
+		trim_piece(DOOR_CARD,Vector3(side*.72,1.163,.58),Vector3(side,.87,1.08))
+		trim_piece(DOOR_CARD,Vector3(side*.72,1.163,-.193),Vector3(side,.87,.54))
 		pane(Vector3(x,1.65,.53),Vector2(.85,.55),Vector3(0,PI/2,0))
 		pane(Vector3(x,1.65,-.18),Vector2(.40,.55),Vector3(0,PI/2,0))
 	pane(Vector3(0,1.65,1.19),Vector2(1.49,.65),Vector3(-.282,0,0))
 	pane(Vector3(0,1.65,-.44),Vector2(1.48,.57),Vector3.ZERO)
 	detail_dashboard()
+	block(self,Vector3(0,1.978,.31),Vector3(1.54,.032,1.49),Color("#787775"))
+	block(self,Vector3(0,1.916,1.065),Vector3(.028,.098,.04),RUBBER)
+	block(self,Vector3(0,1.86,1.05),Vector3(.243,.071,.04),RUBBER)
+	block(self,Vector3(0,1.86,1.026),Vector3(.219,.05,.008),Color("#8c989e"))
 	for index in EYES.size():
 		var seat: Vector3 = EYES[index]
-		build_seat(seat,index<2)
+		var depth := 1.02 if index < 2 else .76
+		trim_piece(SEAT,Vector3(seat.x,1.023,seat.z+.036),Vector3(1.04,.90,depth))
+		block(self,Vector3(seat.x-signf(seat.x)*.287,1.114,seat.z-.082),Vector3(.033,.061,.043),Color("#93574c"))
 	add_child(wheel)
 	wheel.position = Vector3(.40,1.365,.76)
-	var ring := TorusMesh.new()
-	ring.inner_radius = .135
-	ring.outer_radius = .176
-	ring.rings = 24
-	ring.ring_segments = 9
-	var ring_instance := MeshInstance3D.new()
-	ring_instance.mesh = ring
-	ring_instance.material_override = finish(Color("#535865"))
-	ring_instance.rotation.x = PI/2
-	wheel.add_child(ring_instance)
-	block(wheel,Vector3.ZERO,Vector3(.27,.028,.035),RUBBER)
-	block(wheel,Vector3(0,-.06,0),Vector3(.035,.15,.033),RUBBER)
-	block(wheel,Vector3.ZERO,Vector3(.099,.085,.054),Color("#454c53"))
+	wheel.add_child(STEERING.instantiate())
+	for side in [-1.0,1.0]:
+		beam(Vector3(side*.80,1.41,.96),Vector3(side*.965,1.54,.96),.037,TRIM)
+		block(self,Vector3(side*.992,1.57,.96),Vector3(.129,.181,.067),RUBBER)
+		block(self,Vector3(side*.992,1.57,.921),Vector3(.109,.157,.012),Color("#83929a"))
 	add_child(speed_label)
-	speed_label.position = Vector3(.40,1.418,.829)
+	speed_label.position = Vector3(.386,1.389,.826)
 	speed_label.rotation.y = PI
-	speed_label.pixel_size = .00155
+	speed_label.pixel_size = .00054
 	speed_label.font_size = 34
-	speed_label.outline_size = 2
-	speed_label.modulate = Color("#b5eec2")
+	speed_label.outline_size = 0
+	speed_label.modulate = Color("#ecce98")
 	add_child(view)
 	view.fov = 78.0
 	view.near = .026
@@ -93,20 +95,9 @@ func build(model: Node3D) -> void:
 	add_child(footwell_light)
 
 func detail_dashboard() -> void:
-	block(self,Vector3(0,1.225,1.06),Vector3(1.54,.16,.42),RUBBER)
-	rounded(Vector3(0,1.301,1.115),Vector3(1.52,.115,.398),Color("#343942"))
-	rounded(Vector3(.4,1.355,.954),Vector3(.37,.19,.22),RUBBER)
-	block(self,Vector3(.4,1.37,.907),Vector3(.275,.113,.035),Color("#192426"))
-	block(self,Vector3(0,1.315,.85),Vector3(.29,.18,.055),Color("#333d46"))
-	block(self,Vector3(0,1.35,.817),Vector3(.179,.063,.016),Color("#315052"))
-	for x in [-.53,-.15,.15,.53]:
-		for louver in range(3):
-			block(self,Vector3(x,1.29+louver*.014,.848),Vector3(.085,.005,.014),Color("#596069"))
-	rounded(Vector3(0,1.04,.44),Vector3(.24,.24,.61),RUBBER)
-	rounded(Vector3(0,1.181,.49),Vector3(.14,.055,.19),Color("#474953"))
-	var shifter := block(self,Vector3(0,1.223,.49),Vector3(.024,.104,.024),Color("#777d84"))
-	shifter.rotation.x = -.23
-	rounded(Vector3(0,1.279,.478),Vector3(.073,.048,.057),RUBBER)
+	trim_piece(DASH,Vector3(0,1.29,.913),Vector3(1,1,1))
+	trim_piece(CONSOLE,Vector3(0,1.04,.46),Vector3.ONE)
+	block(self,Vector3(.40,1.337,.856),Vector3(.083,.075,.185),RUBBER)
 	build_pedal(gas_pedal,Vector3(.247,1.131,.877),Vector2(.054,.119))
 	build_pedal(brake_pedal,Vector3(.411,1.137,.865),Vector2(.092,.08))
 	block(self,Vector3(.43,.940,.796),Vector3(.51,.014,.439),Color("#20262d"))
@@ -120,38 +111,11 @@ func build_pedal(pedal: Node3D, mount: Vector3, size: Vector2) -> void:
 	for rib in range(4):
 		block(pedal,Vector3(0,-.103+size.y*(float(rib)/4-.36),-.039),Vector3(size.x*.84,.008,.008),Color("#646c75"))
 
-func build_seat(eye: Vector3, front: bool) -> void:
-	var leather := Color("#363e48")
-	var seam := Color("#6a6d75")
-	var back := eye.z-.155
-	var cushion_length := .45 if front else .35
-	rounded(Vector3(eye.x,1.02,eye.z+.041),Vector3(.61,.197,cushion_length),leather)
-	rounded(Vector3(eye.x,1.065,eye.z+.035),Vector3(.43,.116,cushion_length*.94),FABRIC)
-	var backrest := rounded(Vector3(eye.x,1.288,back),Vector3(.56,.56,.187),leather)
-	backrest.rotation.x = -.13
-	rounded(Vector3(eye.x,1.278,back+.056),Vector3(.38,.445,.121),FABRIC)
-	for side in [-1.0,1.0]:
-		rounded(Vector3(eye.x+side*.232,1.078,eye.z+.035),Vector3(.135,.103,cushion_length*.91),leather)
-		rounded(Vector3(eye.x+side*.207,1.294,back+.075),Vector3(.101,.38,.145),leather)
-		block(self,Vector3(eye.x+side*.064,1.537,back-.043),Vector3(.014,.088,.014),seam)
-	rounded(Vector3(eye.x,1.588,back-.043),Vector3(.243,.151,.126),leather)
-	if front:
-		rounded(Vector3(eye.x,1.219,back-.105),Vector3(.378,.198,.034),RUBBER)
-		block(self,Vector3(eye.x- signf(eye.x)*.288,1.103,eye.z-.065),Vector3(.041,.067,.048),Color("#944e48"))
-
-func rounded(at: Vector3, size: Vector3, tint: Color) -> MeshInstance3D:
-	var shape := SphereMesh.new()
-	shape.radius = .5
-	shape.height = 1.0
-	shape.radial_segments = 14
-	shape.rings = 7
-	var node := MeshInstance3D.new()
-	node.mesh = shape
-	node.material_override = finish(tint)
-	node.position = at
-	node.scale = size
-	add_child(node)
-	return node
+func trim_piece(scene: PackedScene, at: Vector3, size: Vector3) -> void:
+	var piece := scene.instantiate() as Node3D
+	piece.position = at
+	piece.scale = size
+	add_child(piece)
 
 func finish(tint: Color) -> StandardMaterial3D:
 	if finishes.has(tint):

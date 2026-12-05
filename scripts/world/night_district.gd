@@ -12,11 +12,19 @@ const WALKS := [
 	Rect2(-61.5,-17.3,2.8,35.1), Rect2(-52.0,-17.3,2.6,34.6),
 	Rect2(-51.6,24.7,28.0,2.45), Rect2(-48.5,17.45,23.0,.60),
 ]
-const VEHICLES := [preload("res://assets/city/street_compact.glb"),preload("res://assets/city/street_pickup.glb")]
+const STREET_PICKUP = preload("res://assets/city/cabin/kir_pickup.tscn")
 const CAR_SIZES := [Vector3(1.84,1.68,3.87),Vector3(2.10,1.89,4.91)]
 const BOUNDS := Rect2(-77,-35,63.1,69)
 const SOUTH_GATE := Vector2(-61.1, -50.15)
-const TRAFFIC_ROUTE := [Vector3(-18.55,0,-19.35),Vector3(-18.55,0,20.55),Vector3(-55.48,0,20.55),Vector3(-55.48,0,-19.35)]
+const WEST_AVENUE_X := -55.30
+const WEST_TURN_RADIUS := 4.6
+const WIDE_TURN_LENGTH := 8.0
+# Covers the swept bus body and the pickup's nose at either end of the avenue.
+const JUNCTION_HALF_SPAN := 14.0
+const TRAFFIC_ROUTE := [
+	Vector3(-18.55,0,-20.4), Vector3(-18.55,0,20.55),
+	Vector3(WEST_AVENUE_X+1.2,0,20.55), Vector3(WEST_AVENUE_X+1.2,0,-20.4),
+]
 
 var world: NightWorld
 const TRAFFIC_GAP := 7.4
@@ -25,6 +33,8 @@ var traffic: Array[Dictionary] = []
 const Fleet = preload("res://scripts/transport/city_traffic_car.gd")
 var traffic_curve := Curve3D.new()
 var route_length := 0.0
+var west_junction_offsets := PackedFloat64Array()
+var arrival_z := INF
 var walkers: Array[Dictionary] = []
 var elapsed := 0.0
 var facade_meshes := {}
@@ -72,7 +82,17 @@ static func park_car(parent: Node3D, kind: int, at: Vector3, yaw: float) -> void
 	car.rotation.y = yaw
 
 static func place_car(parent: Node3D, index: int, at: Vector3, moving: bool = false) -> Node3D:
-	var car := VEHICLES[index].instantiate() as Node3D
+	var car := Node3D.new()
+	# Preserve the imported root names used by editable world targets.
+	car.name = "City hatchback" if index == 0 else "Utility pickup"
+	if index == 0:
+		var hatchback := Fleet.MODELS[0].instantiate() as Node3D
+		hatchback.scale = CAR_SIZES[0] / Fleet.SIZES[0]
+		car.add_child(hatchback)
+		Fleet.fit_compact_trim(hatchback,0)
+		Fleet.clear_windows(hatchback)
+	else:
+		car.add_child(STREET_PICKUP.instantiate())
 	parent.add_child(car)
 	car.position = at
 	var body: StaticBody3D = AnimatableBody3D.new() if moving else StaticBody3D.new()
@@ -276,26 +296,26 @@ func populate() -> void:
 	set_process(true)
 
 func build_traffic_curve() -> void:
-	const RADIUS := 5.65
-	const HANDLE := RADIUS*.5523
 	traffic_curve.bake_interval = .13
 	for index in TRAFFIC_ROUTE.size():
 		var point: Vector3 = TRAFFIC_ROUTE[index]
+		var radius := WEST_TURN_RADIUS if index >= 2 else 5.65
+		var handle := radius * .5523
 		var incoming := (point-Vector3(TRAFFIC_ROUTE[posmod(index-1,TRAFFIC_ROUTE.size())])).normalized()
 		var outgoing := (Vector3(TRAFFIC_ROUTE[(index+1)%TRAFFIC_ROUTE.size()])-point).normalized()
-		traffic_curve.add_point(point-incoming*RADIUS,Vector3.ZERO,incoming*HANDLE)
-		traffic_curve.add_point(point+outgoing*RADIUS,-outgoing*HANDLE,Vector3.ZERO)
+		traffic_curve.add_point(point-incoming*radius,Vector3.ZERO,incoming*handle)
+		traffic_curve.add_point(point+outgoing*radius,-outgoing*handle,Vector3.ZERO)
 	traffic_curve.add_point(traffic_curve.get_point_position(0))
 	route_length = traffic_curve.get_baked_length()
+	for corner in [TRAFFIC_ROUTE[2], TRAFFIC_ROUTE[3]]:
+		west_junction_offsets.append(traffic_curve.get_closest_offset(corner))
 
 func add_traffic_car(index: int) -> void:
 	var car := Fleet.new()
 	add_child(car)
 	car.build(index,true)
 	var distance := route_length * (float(index)+.18) / Fleet.MODELS.size()
-	car.position = traffic_point(distance)
-	var direction := traffic_point(distance+.8)-traffic_point(distance-.8)
-	car.rotation.y = atan2(direction.x,direction.z)
+	place_traffic_car(car, distance)
 	var cruise := [4.8,4.1,6.9,4.6,4.6,5.2,6.6]
 	traffic.append({"car":car,"distance":distance,"speed":0.0,"cruise":cruise[index]})
 
@@ -327,6 +347,30 @@ func _process(delta: float) -> void:
 func traffic_point(distance: float) -> Vector3:
 	return traffic_curve.sample_baked(fposmod(distance,route_length),true)
 
+func place_traffic_car(car: Fleet, distance: float) -> void:
+	# The bus must take the full bend. Cutting across the chord takes its rear wheels onto the curb.
+	var wide_turn := car.length_m >= WIDE_TURN_LENGTH
+	var span := 2.0 if wide_turn else car.length_m * .5
+	var rear := traffic_point(distance - span)
+	var front := traffic_point(distance + span)
+	car.position = traffic_point(distance) if wide_turn else (rear + front) * .5
+	car.rotation.y = atan2(front.x - rear.x, front.z - rear.z)
+
+func advance_arrival(z: float, step: float, delta: float) -> float:
+	for junction in west_junction_offsets.size():
+		var stop_z: float = TRAFFIC_ROUTE[2+junction].z - JUNCTION_HALF_SPAN
+		if z > stop_z + .001:
+			continue
+		for entry in traffic:
+			if entry.car.length_m < WIDE_TURN_LENGTH:
+				continue
+			var ahead := wrapf(west_junction_offsets[junction] - float(entry.distance), -route_length*.5, route_length*.5)
+			if ahead > -JUNCTION_HALF_SPAN and ahead < JUNCTION_HALF_SPAN - .001:
+				var room := maxf(0.0, stop_z - z)
+				step = minf(step, minf(room, room * 1.5 * delta))
+	arrival_z = z + step
+	return step
+
 func step_traffic(delta: float, observer: Vector3, cinematic := false) -> void:
 	var previous := PackedFloat64Array()
 	var pickup: Vector3 = to_local(world.delivery.truck.global_position)
@@ -337,6 +381,14 @@ func step_traffic(delta: float, observer: Vector3, cinematic := false) -> void:
 		var distance := previous[index]
 		var car = route.car
 		var room := route_length
+		if car.length_m >= WIDE_TURN_LENGTH and is_finite(arrival_z):
+			for junction in west_junction_offsets.size():
+				var corner_z: float = TRAFFIC_ROUTE[2+junction].z
+				if arrival_z <= corner_z-JUNCTION_HALF_SPAN+.001 or arrival_z > corner_z+JUNCTION_HALF_SPAN:
+					continue
+				var ahead := wrapf(west_junction_offsets[junction] - distance, -route_length*.5, route_length*.5)
+				if ahead >= JUNCTION_HALF_SPAN-.001:
+					room = minf(room, ahead - JUNCTION_HALF_SPAN)
 		for other in range(previous.size()):
 			if other != index:
 				var clearance := maxf(TRAFFIC_GAP,(car.length_m+traffic[other].car.length_m)*.5+2.65)
@@ -348,17 +400,15 @@ func step_traffic(delta: float, observer: Vector3, cinematic := false) -> void:
 		var steering := clampf(near_direction.signed_angle_to(next_direction,Vector3.UP)*2.7,-1,1)
 		var target_speed := minf(float(route.cruise)*lerpf(1.0,.59,absf(steering)),room*1.2)
 		var brake_distance := 6.5 if cinematic else 3.25
-		if forward_point.distance_to(observer)<brake_distance or forward_point.distance_to(pickup)<4.7:
+		var brake_for_observer := (not cinematic or not is_finite(arrival_z)) and forward_point.distance_to(observer)<brake_distance
+		if brake_for_observer or forward_point.distance_to(pickup)<4.7:
 			target_speed = 0.0
 		var acceleration := 2.6 if target_speed>float(route.speed) else 8.0
 		route.speed = move_toward(float(route.speed),target_speed,delta*acceleration)
 		var step := minf(float(route.speed)*delta,room)
 		distance = fposmod(distance+step,route_length)
 		route.distance = distance
-		car.position = traffic_point(distance)
-		var wheelbase := minf(float(car.length_m)*.34,3.5)
-		var direction := traffic_point(distance+wheelbase*.5)-traffic_point(distance-wheelbase*.5)
-		car.rotation.y = lerp_angle(car.rotation.y,atan2(direction.x,direction.z),minf(1.0,delta*8.0))
+		place_traffic_car(car, distance)
 		# A cut can place the camera beside a car before it has time to brake.
 		var local_eye: Vector3 = car.transform.affine_inverse()*observer
 		var camera_clear: bool = absf(local_eye.x)>1.55 or absf(local_eye.z)>car.length_m*.5+.35 or local_eye.y>3.25

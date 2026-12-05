@@ -1,7 +1,7 @@
 extends Node3D
 
 const START_Z := -208.0
-const LANE_X := -56.60
+const LANE_X := NightDistrict.WEST_AVENUE_X - 1.60
 const EXIT_Z := -27.8
 
 func build(world: NightWorld) -> void:

@@ -1,0 +1,636 @@
+{
+  "source": "d662892a2763a8f28bc1e44921342175.glb",
+  "source_triangles": 1499952,
+  "rig": "Kir | full DJ rig",
+  "armatures": 1,
+  "skeleton": [
+    {
+      "name": "Root",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "Pelvis",
+      "parent": "Root",
+      "deform": true
+    },
+    {
+      "name": "Spine",
+      "parent": "Pelvis",
+      "deform": true
+    },
+    {
+      "name": "Chest",
+      "parent": "Spine",
+      "deform": true
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "deform": true
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "deform": true
+    },
+    {
+      "name": "Jaw",
+      "parent": "Head",
+      "deform": true
+    },
+    {
+      "name": "Eye.L",
+      "parent": "Head",
+      "deform": true
+    },
+    {
+      "name": "Lid.L",
+      "parent": "Head",
+      "deform": true
+    },
+    {
+      "name": "Brow.L",
+      "parent": "Head",
+      "deform": true
+    },
+    {
+      "name": "Eye.R",
+      "parent": "Head",
+      "deform": true
+    },
+    {
+      "name": "Lid.R",
+      "parent": "Head",
+      "deform": true
+    },
+    {
+      "name": "Brow.R",
+      "parent": "Head",
+      "deform": true
+    },
+    {
+      "name": "Clavicle.L",
+      "parent": "Chest",
+      "deform": true
+    },
+    {
+      "name": "UpperArm.L",
+      "parent": "Clavicle.L",
+      "deform": true
+    },
+    {
+      "name": "Forearm.L",
+      "parent": "UpperArm.L",
+      "deform": true
+    },
+    {
+      "name": "Hand.L",
+      "parent": "Forearm.L",
+      "deform": true
+    },
+    {
+      "name": "Thumb1.L",
+      "parent": "Hand.L",
+      "deform": true
+    },
+    {
+      "name": "Thumb2.L",
+      "parent": "Thumb1.L",
+      "deform": true
+    },
+    {
+      "name": "Thumb3.L",
+      "parent": "Thumb2.L",
+      "deform": true
+    },
+    {
+      "name": "PalmIndex.L",
+      "parent": "Hand.L",
+      "deform": true
+    },
+    {
+      "name": "Index1.L",
+      "parent": "PalmIndex.L",
+      "deform": true
+    },
+    {
+      "name": "Index2.L",
+      "parent": "Index1.L",
+      "deform": true
+    },
+    {
+      "name": "Index3.L",
+      "parent": "Index2.L",
+      "deform": true
+    },
+    {
+      "name": "PalmMiddle.L",
+      "parent": "Hand.L",
+      "deform": true
+    },
+    {
+      "name": "Middle1.L",
+      "parent": "PalmMiddle.L",
+      "deform": true
+    },
+    {
+      "name": "Middle2.L",
+      "parent": "Middle1.L",
+      "deform": true
+    },
+    {
+      "name": "Middle3.L",
+      "parent": "Middle2.L",
+      "deform": true
+    },
+    {
+      "name": "PalmRing.L",
+      "parent": "Hand.L",
+      "deform": true
+    },
+    {
+      "name": "Ring1.L",
+      "parent": "PalmRing.L",
+      "deform": true
+    },
+    {
+      "name": "Ring2.L",
+      "parent": "Ring1.L",
+      "deform": true
+    },
+    {
+      "name": "Ring3.L",
+      "parent": "Ring2.L",
+      "deform": true
+    },
+    {
+      "name": "PalmPinky.L",
+      "parent": "Hand.L",
+      "deform": true
+    },
+    {
+      "name": "Pinky1.L",
+      "parent": "PalmPinky.L",
+      "deform": true
+    },
+    {
+      "name": "Pinky2.L",
+      "parent": "Pinky1.L",
+      "deform": true
+    },
+    {
+      "name": "Pinky3.L",
+      "parent": "Pinky2.L",
+      "deform": true
+    },
+    {
+      "name": "Clavicle.R",
+      "parent": "Chest",
+      "deform": true
+    },
+    {
+      "name": "UpperArm.R",
+      "parent": "Clavicle.R",
+      "deform": true
+    },
+    {
+      "name": "Forearm.R",
+      "parent": "UpperArm.R",
+      "deform": true
+    },
+    {
+      "name": "Hand.R",
+      "parent": "Forearm.R",
+      "deform": true
+    },
+    {
+      "name": "Thumb1.R",
+      "parent": "Hand.R",
+      "deform": true
+    },
+    {
+      "name": "Thumb2.R",
+      "parent": "Thumb1.R",
+      "deform": true
+    },
+    {
+      "name": "Thumb3.R",
+      "parent": "Thumb2.R",
+      "deform": true
+    },
+    {
+      "name": "PalmIndex.R",
+      "parent": "Hand.R",
+      "deform": true
+    },
+    {
+      "name": "Index1.R",
+      "parent": "PalmIndex.R",
+      "deform": true
+    },
+    {
+      "name": "Index2.R",
+      "parent": "Index1.R",
+      "deform": true
+    },
+    {
+      "name": "Index3.R",
+      "parent": "Index2.R",
+      "deform": true
+    },
+    {
+      "name": "PalmMiddle.R",
+      "parent": "Hand.R",
+      "deform": true
+    },
+    {
+      "name": "Middle1.R",
+      "parent": "PalmMiddle.R",
+      "deform": true
+    },
+    {
+      "name": "Middle2.R",
+      "parent": "Middle1.R",
+      "deform": true
+    },
+    {
+      "name": "Middle3.R",
+      "parent": "Middle2.R",
+      "deform": true
+    },
+    {
+      "name": "PalmRing.R",
+      "parent": "Hand.R",
+      "deform": true
+    },
+    {
+      "name": "Ring1.R",
+      "parent": "PalmRing.R",
+      "deform": true
+    },
+    {
+      "name": "Ring2.R",
+      "parent": "Ring1.R",
+      "deform": true
+    },
+    {
+      "name": "Ring3.R",
+      "parent": "Ring2.R",
+      "deform": true
+    },
+    {
+      "name": "PalmPinky.R",
+      "parent": "Hand.R",
+      "deform": true
+    },
+    {
+      "name": "Pinky1.R",
+      "parent": "PalmPinky.R",
+      "deform": true
+    },
+    {
+      "name": "Pinky2.R",
+      "parent": "Pinky1.R",
+      "deform": true
+    },
+    {
+      "name": "Pinky3.R",
+      "parent": "Pinky2.R",
+      "deform": true
+    },
+    {
+      "name": "Thigh.L",
+      "parent": "Pelvis",
+      "deform": true
+    },
+    {
+      "name": "Shin.L",
+      "parent": "Thigh.L",
+      "deform": true
+    },
+    {
+      "name": "Foot.L",
+      "parent": "Shin.L",
+      "deform": true
+    },
+    {
+      "name": "Toe.L",
+      "parent": "Foot.L",
+      "deform": true
+    },
+    {
+      "name": "Thigh.R",
+      "parent": "Pelvis",
+      "deform": true
+    },
+    {
+      "name": "Shin.R",
+      "parent": "Thigh.R",
+      "deform": true
+    },
+    {
+      "name": "Foot.R",
+      "parent": "Shin.R",
+      "deform": true
+    },
+    {
+      "name": "Toe.R",
+      "parent": "Foot.R",
+      "deform": true
+    },
+    {
+      "name": "CTRL_Thumb1.L",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Thumb2.L",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Thumb3.L",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Index1.L",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Index2.L",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Index3.L",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Middle1.L",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Middle2.L",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Middle3.L",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Ring1.L",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Ring2.L",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Ring3.L",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Pinky1.L",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Pinky2.L",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Pinky3.L",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Thumb1.R",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Thumb2.R",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Thumb3.R",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Index1.R",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Index2.R",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Index3.R",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Middle1.R",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Middle2.R",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Middle3.R",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Ring1.R",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Ring2.R",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Ring3.R",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Pinky1.R",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Pinky2.R",
+      "parent": null,
+      "deform": false
+    },
+    {
+      "name": "CTRL_Pinky3.R",
+      "parent": null,
+      "deform": false
+    }
+  ],
+  "meshes": {
+    "Kir | skinned character": {
+      "vertices": 27864,
+      "triangles": 55336,
+      "unweighted": 0,
+      "max_influences": 3,
+      "max_normalization_error": 5.245208740234375e-06
+    },
+    "Kir | articulated hand.L": {
+      "vertices": 578,
+      "triangles": 1152,
+      "unweighted": 0,
+      "max_influences": 4,
+      "max_normalization_error": 8.940696716308594e-08
+    },
+    "Kir | articulated hand.R": {
+      "vertices": 567,
+      "triangles": 1130,
+      "unweighted": 0,
+      "max_influences": 4,
+      "max_normalization_error": 9.848736226558685e-08
+    }
+  },
+  "actions": {
+    "Hands • bottle": [
+      1.0,
+      1.0
+    ],
+    "Hands • brace": [
+      1.0,
+      1.0
+    ],
+    "Hands • can": [
+      1.0,
+      1.0
+    ],
+    "Hands • fist": [
+      1.0,
+      1.0
+    ],
+    "Hands • lighter": [
+      1.0,
+      1.0
+    ],
+    "Hands • lighter_strike": [
+      1.0,
+      1.0
+    ],
+    "Hands • open": [
+      1.0,
+      1.0
+    ],
+    "Hands • pinch": [
+      1.0,
+      1.0
+    ],
+    "Hands • pinch_flick": [
+      1.0,
+      1.0
+    ],
+    "Hands • point": [
+      1.0,
+      1.0
+    ],
+    "Hands • relaxed": [
+      1.0,
+      1.0
+    ],
+    "Kir • anatomical motion": [
+      1.0,
+      121.0
+    ],
+    "Kir • attack": [
+      0.0,
+      21.0
+    ],
+    "Kir • beer": [
+      1.0,
+      87.4
+    ],
+    "Kir • cower": [
+      0.0,
+      48.0
+    ],
+    "Kir • death": [
+      0.0,
+      48.0
+    ],
+    "Kir • energy": [
+      1.0,
+      89.8
+    ],
+    "Kir • hit": [
+      0.0,
+      14.0
+    ],
+    "Kir • idle": [
+      0.0,
+      96.0
+    ],
+    "Kir • light": [
+      1.0,
+      101.8
+    ],
+    "Kir • puff": [
+      1.0,
+      77.8
+    ],
+    "Kir • run": [
+      0.0,
+      17.0
+    ],
+    "Kir • sit": [
+      0.0,
+      96.0
+    ],
+    "Kir • stub": [
+      1.0,
+      49.0
+    ],
+    "Kir • talk": [
+      0.0,
+      72.0
+    ],
+    "Kir • walk": [
+      0.0,
+      26.0
+    ],
+    "Kir • wave": [
+      0.0,
+      48.0
+    ]
+  },
+  "packed_images": [
+    "DJ_Game skin tangent normal",
+    "DJ_Game_color.jpg",
+    "DJ_Game_normal.png",
+    "DJ_Game_orm.png",
+    "DJ_Game_skin.jpg",
+    "texture_pbr_20250901",
+    "texture_pbr_20250901_metallic-texture_pbr_20250901_roughness",
+    "texture_pbr_20250901_normal"
+  ]
+}
