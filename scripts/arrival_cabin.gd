@@ -10,6 +10,7 @@ var wheel: Node3D
 var speed_display: Label3D
 var phone := Node3D.new()
 var phone_amount := 0.0
+var road_steering := 0.0
 const PhoneUI = preload("res://scripts/phone/arrival_phone_ui.gd")
 const PhoneModel = preload("res://scripts/phone/radion_phone_model.gd")
 const TapHand = preload("res://scripts/phone/arrival_tap_hand.gd")
@@ -112,7 +113,7 @@ func sit(rig: GuestModel) -> void:
 		rig.rotate_local(side+"Leg",Vector3(1.52,0,0))
 
 func update_pose(delta: float, clock: float, phone_view: PhoneUI.Page, played: float, tap: Vector2, reach: float, touch: float, talking: bool, driving_cue: StringName = &"", delivery_time := 0.0) -> void:
-	wheel.rotation.y = sin(clock*.81)*.062 + sin(clock*1.48)*.017
+	wheel.rotation.y = road_steering + sin(clock*.81)*.012
 	cabin_light.light_energy = .58 + .18*pow(maxf(0,sin(clock*1.20)),4)
 	var rig := driver.imported_model as KirPerformer
 	if rig != null:

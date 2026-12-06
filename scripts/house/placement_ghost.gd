@@ -90,13 +90,13 @@ func update_pose(delta: float) -> void:
 	var camera: Camera3D = game.home.player.camera
 	var space := get_world_3d().direct_space_state
 	var eye := camera.global_position
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye - camera.global_basis.z * REACH, 1, ignored))
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye - camera.global_basis.z * REACH, 1 | Home.PICK_MASK, ignored))
 	var point: Vector3
 	var floor_ok := false
 	if hit.is_empty():
 		# Looking past the floor: drop straight down from the end of the reach.
 		var far := eye - camera.global_basis.z * REACH
-		var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(far, far + Vector3.DOWN * 3.0, 1, ignored))
+		var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(far, far + Vector3.DOWN * 3.0, 1 | Home.PICK_MASK, ignored))
 		point = far if down.is_empty() else down.position
 		floor_ok = not down.is_empty() and (down.normal as Vector3).y > 0.9
 		surface = null if down.is_empty() else down.collider
@@ -116,6 +116,6 @@ func fits(point: Vector3, yaw: float) -> bool:
 	shape.size = size - Vector3(0.04, 0.04, 0.04)
 	query.shape = shape
 	query.transform = Transform3D(Basis(Vector3.UP, yaw), point + Vector3.UP * (size.y * 0.5 + 0.03))
-	query.collision_mask = 1
+	query.collision_mask = 1 | Home.PICK_MASK
 	query.exclude = ignored
 	return game.home.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()

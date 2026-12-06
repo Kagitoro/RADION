@@ -1,10 +1,13 @@
 class_name NightWorld
 extends Node3D
 
+signal entrance_offset_changed(delta: Vector3)
+
 const DAY_LENGTH := 20.0 * 60.0
 const DistrictRegistry := preload("res://scripts/world/district_registry.gd")
 const IndustrialDistrict := preload("res://scripts/world/industrial_district.gd")
 const ResidentialDistrict := preload("res://scripts/world/residential_district.gd")
+const HomeBackyard := preload("res://scripts/house/home_backyard.gd")
 const DeliveryDistrict := preload("res://scripts/transport/rooftop_delivery.gd")
 const SkylineTower := preload("res://scripts/transport/skyline_tower.gd")
 const CENTRAL := &"central"
@@ -19,6 +22,7 @@ const DistrictPersistence := preload("res://scripts/persistence/district_persist
 var district_persistence: DistrictPersistence
 var initialized := false
 var street := Node3D.new()
+var backyard := HomeBackyard.new()
 var smoking_spot := Vector3.ZERO
 var door_center := Vector3.ZERO
 var floor_id := "night-courtyard"
@@ -61,6 +65,9 @@ func build_delivery() -> void:
 	delivery = district_registry.initialize(SKYLINE)
 	industrial_district = district_registry.initialize(INDUSTRIAL)
 	residential_district = district_registry.initialize(ResidentialDistrict.ID)
+	add_child(backyard)
+	backyard.build(self)
+	district_registry.link_part(HOUSE, &"backyard", backyard)
 	var args := OS.get_cmdline_user_args()
 	if "--stream-industrial" in args and "--fully-loaded-world" not in args and "--export-editable-world" not in args:
 		industrial_stream = preload("res://scripts/world/industrial_stream.gd").new(self, industrial_district)
@@ -104,6 +111,8 @@ func register_districts() -> void:
 			continue
 		var room: Rect2 = home.rooms.room_world_bounds(row)
 		house_bounds = room if not house_bounds.has_area() else house_bounds.merge(room)
+	backyard.plan(house_bounds, street.position)
+	house_bounds = house_bounds.merge(backyard.plot)
 	district_registry.register(HOUSE, AABB(Vector3(house_bounds.position.x, door_center.y - .25, house_bounds.position.y),
 		Vector3(house_bounds.size.x, 5.25, house_bounds.size.y)), home.house.global_position,
 		[CENTRAL], {&"front_door": door_center}, func() -> Node3D: return home.house)
@@ -147,16 +156,18 @@ func refresh() -> void:
 		return
 	var wall: Dictionary = home.records["base-0"]
 	var old_door: Dictionary = home.records["base-73"]
-	door_center = Vector3(float(wall.x),float(wall.y),float(old_door.z))
-	street.position = door_center
-	var opening_at := SubwayStation.OPENING.position+Vector2(door_center.x,door_center.z)
+	var previous_offset := door_center - street.position
+	door_center = Vector3(float(wall.x),float(wall.y),float(wall.z))
+	street.position = Vector3(door_center.x,door_center.y,float(old_door.z))
+	entrance_offset_changed.emit(door_center - street.position - previous_offset)
+	var opening_at := SubwayStation.OPENING.position+Vector2(street.position.x,street.position.z)
 	var opening_end := opening_at+SubwayStation.OPENING.size
 	home.landscape_surface.set_shader_parameter("subway_opening",Vector4(opening_at.x,opening_at.y,opening_end.x,opening_end.y))
 	smoking_spot = door_center+Vector3(-3.7,0,3.5)
 	var floor_row: Dictionary = home.records.get(floor_id,{})
 	if not floor_row.is_empty():
 		floor_row.x = door_center.x-6.99
-		floor_row.z = door_center.z
+		floor_row.z = street.position.z
 		home.apply_item(floor_id)
 	old_door.deleted = true
 	home.apply_item("base-73")
@@ -171,13 +182,13 @@ func refresh() -> void:
 		home.openings.insert(doorway,id)
 		home.originals[id] = doorway.duplicate(true)
 	var opening: Dictionary = home.records[id]
-	opening.wall_offset = (door_center.z-float(wall.z))/float(home.openings.width(wall))
+	opening.wall_offset = 0.0
 	opening.deleted = false
 	home.openings.pose(opening,wall)
 	home.apply_item(id)
 
 func outside(point: Vector3) -> bool:
-	return point.x<door_center.x-.07
+	return point.x<door_center.x-.07 or backyard.contains(Vector2(point.x, point.z))
 
 func clear_street_trees() -> void:
 	var bounds := Rect2(Vector2(door_center.x-78,door_center.z-36),Vector2(79,71))
@@ -257,17 +268,20 @@ func apply_daylight(amount: float) -> void:
 		industrial_district.set_daylight(amount)
 	if is_instance_valid(residential_district):
 		residential_district.set_daylight(amount)
+	backyard.set_daylight(amount)
 
 func build_street() -> void:
 	box(street,Vector3(-10,-.026,0),Vector3(7,.05,16),Color("#191c24"))
 	for index in range(7):
 		box(street,Vector3(-10,.003,-7.4+index*2.25),Vector3(.10,.008,1.0),Color("#b4b1a1"))
+	# Southern driveway joins the cross street through a 4.8 m opening.
+	box(street,Vector3(-11.55,-.10,-14.7),Vector3(5.4,.20,18.0),Color("#30343a"),true)
 	for z in [-7.7,7.7]:
 		box(street,Vector3(-3.6,.02,z),Vector3(7.0,.12,.18),Color("#626674"),true)
-		box(street,Vector3(-7,.65,z),Vector3(13.9,.055,.055),Color("#454e5e"))
-		box(street,Vector3(-7,.42,z),Vector3(13.9,.04,.04),Color("#454e5e"))
-		box(street,Vector3(-7,.65,z),Vector3(13.9,1.3,.08),Color.TRANSPARENT,true,true)
-		for post in range(8):
+		box(street,Vector3(-4.55 if z<0 else -7,.65,z),Vector3(9.0 if z<0 else 13.9,.055,.055),Color("#454e5e"))
+		box(street,Vector3(-4.55 if z<0 else -7,.42,z),Vector3(9.0 if z<0 else 13.9,.04,.04),Color("#454e5e"))
+		box(street,Vector3(-4.55 if z<0 else -7,.65,z),Vector3(9.0 if z<0 else 13.9,1.3,.08),Color.TRANSPARENT,true,true)
+		for post in range(5 if z<0 else 8):
 			box(street,Vector3(-.5-post*1.8,.43,z),Vector3(.055,.86,.055),Color("#454e5e"))
 	for side in [-1,1]:
 		var z: float = side*4.85
@@ -327,9 +341,11 @@ func create_subway() -> Node3D:
 	return station
 
 func club_ground_at(point: Vector2) -> float:
+	if backyard.contains(point):
+		return backyard.position.y
 	if not is_instance_valid(nightclub):
 		return -INF
-	var local := point-Vector2(door_center.x,door_center.z)
+	var local := point-Vector2(street.position.x,street.position.z)
 	if is_instance_valid(delivery):
 		var tower: Node3D = delivery.tower
 		var court_point := local-Vector2(tower.position.x,tower.position.z)

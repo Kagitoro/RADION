@@ -1,6 +1,17 @@
 extends GuestModel
 var speaking := false
-var performance_clock := 0.0
+const EYE_SHAPES := [&"BlinkLeft",&"BlinkRight",&"EyesWiden",&"GazeLeft",&"GazeRight",&"GazeUp",&"GazeDown"]
+const BLINK_BEATS := { "acted_playlist": 1.48, "acted_maya": 3.40, "acted_food": 2.53, "acted_shirt": 2.86 }
+var eye_indices := PackedInt32Array()
+var eye_rng := RandomNumberGenerator.new()
+var next_blink := 1.65
+var since_blink := 2.0
+var lid_close_time := .082
+var lid_open_time := .145
+var eye_cue := ""
+var previous_voice_time := 0.0
+var gaze := Vector2.ZERO
+var iris_visibility := 1.0
 const CABIN_DIALOGUE := preload("res://assets/story/kir/cabin_dialogue.tres")
 # Targets keyed in the non-looping cabin dialogue clips. Focus values are
 # road-to-passenger fractions for eyes and face. Joint angles are in degrees.
@@ -138,13 +149,7 @@ func look_from_wheel(passenger: Vector3, road: Vector3, cue: StringName, seconds
 	sight = sight.rotated(Vector3.UP.cross(sight).normalized(),deg_to_rad(seated_chin.x))
 	aim_face(sight,1.0)
 	turn_in_skeleton("Head",Basis(sight,deg_to_rad(seated_chin.y)))
-	for suffix in [".L",".R"]:
-		var bone := skeleton.find_bone("Eye"+suffix)
-		var eye := skeleton.get_bone_global_pose(bone)
-		var target := eye.origin.direction_to(road_local).slerp(eye.origin.direction_to(passenger_local),eye_attention)
-		var turn := Quaternion(eye.basis.y.normalized(),target.normalized())
-		var limit := minf(1.0,.32/maxf(.001,turn.get_angle()))
-		set_joint_rotation(bone,Basis(Quaternion.IDENTITY.slerp(turn,limit))*eye.basis.orthonormalized())
+	aim_eyes(road_dir.slerp(seat_dir,eye_attention),delta)
 
 func turn_in_skeleton(bone_name: StringName, turn: Basis) -> void:
 	var bone := skeleton.find_bone(bone_name)
@@ -156,13 +161,56 @@ func aim_face(direction: Vector3, weight: float) -> void:
 	var turn := Quaternion(forward.normalized(),direction.normalized())
 	set_joint_rotation(head_bone,Basis(Quaternion.IDENTITY.slerp(turn,weight))*basis)
 
-func attend_to(listener: Vector3, cue: String, seconds: float) -> void:
+func attend_to(listener: Vector3, cue: String, seconds: float, delta: float) -> void:
 	var focus := listener
 	if cue == "acted_shirt":
 		# A glance at the shirt on the second phrase, then back to the speaker.
 		focus.y -= .38*beat_envelope(seconds,Vector4(1.48,1.96,2.28,2.93))
 	var eyes := skeleton.get_bone_global_pose(skeleton.find_bone("Eye.L")).origin
-	aim_face(eyes.direction_to(skeleton.to_local(focus)),.61)
+	var sight := eyes.direction_to(skeleton.to_local(focus))
+	aim_face(sight,.61)
+	aim_eyes(sight,delta)
+
+# The iris is painted on the facial surface. Express only the angle still
+# missing after the head has turned, with the eye corners held in place.
+func aim_eyes(sight: Vector3, delta: float) -> void:
+	var head := skeleton.get_bone_global_pose(head_bone).basis.orthonormalized()
+	var rest := skeleton.get_bone_global_rest(head_bone).basis.orthonormalized()
+	var local := rest * (head.inverse() * sight.normalized())
+	var goal := Vector2(atan2(local.x,local.z)/.46,asin(clampf(local.y,-1,1))/.35).limit_length(1.0)
+	gaze = gaze.lerp(goal,1.0-exp(-delta*32.0))
+	apply_gaze()
+
+func apply_gaze() -> void:
+	speech_mesh.set_blend_shape_value(eye_indices[3],maxf(0,gaze.x)*iris_visibility)
+	speech_mesh.set_blend_shape_value(eye_indices[4],maxf(0,-gaze.x)*iris_visibility)
+	speech_mesh.set_blend_shape_value(eye_indices[5],maxf(0,gaze.y)*iris_visibility)
+	speech_mesh.set_blend_shape_value(eye_indices[6],maxf(0,-gaze.y)*iris_visibility)
+
+func start_blink() -> void:
+	since_blink = 0.0
+	lid_close_time = eye_rng.randf_range(.070,.092)
+	lid_open_time = eye_rng.randf_range(.130,.169)
+	next_blink = eye_rng.randf_range(2.85,5.4)
+
+func eyelid(time: float) -> float:
+	var release := lid_close_time+.050
+	return smoothstep(0,lid_close_time,time)*(1.0-smoothstep(release,release+lid_open_time,time))
+
+func animate_eyes(delta: float) -> void:
+	since_blink += delta
+	next_blink -= delta
+	if next_blink <= 0.0:
+		start_blink()
+	var left := eyelid(since_blink)
+	var right := eyelid(since_blink-.007)
+	var squint := face_values[2]*.70 + face_values[5]*.42
+	speech_mesh.set_blend_shape_value(eye_indices[0],lerpf(squint,1.0,left))
+	speech_mesh.set_blend_shape_value(eye_indices[1],lerpf(squint*.91,1.0,right))
+	iris_visibility = 1.0-smoothstep(.25,.90,maxf(left,right))
+	var widen := maxf(0,face_values[3]*.94-squint)
+	speech_mesh.set_blend_shape_value(eye_indices[2],widen*iris_visibility)
+	apply_gaze()
 
 func steer(wheel: Node3D) -> void:
 	var relative := skeleton.global_transform.affine_inverse() * wheel.global_transform
@@ -302,11 +350,14 @@ static func replace_on(guest: PartyGuest) -> GuestModel:
 		var xyz: Array = flex_axes[name]
 		rig.axes[name] = Vector3(xyz[0],xyz[1],xyz[2]).normalized()
 	rig.head_bone = rig.skeleton.find_bone("Head")
+	rig.eye_rng.seed = 702941
 	for part in model.find_children("*","MeshInstance3D",true,false):
 		if part.find_blend_shape_by_name("SpeechOpen") >= 0:
 			rig.speech_mesh = part
 			for shape in EXPRESSIONS:
 				rig.expression_indices.append(part.find_blend_shape_by_name(shape))
+			for shape in EYE_SHAPES:
+				rig.eye_indices.append(part.find_blend_shape_by_name(shape))
 	for side in ["Left","Right"]:
 		rig.arms.append(Vector3i(skeleton_bone(rig,"Arm",side),skeleton_bone(rig,"ForeArm",side),skeleton_bone(rig,"Hand",side)))
 	model.rotation.y = PI
@@ -354,6 +405,11 @@ static func beat_envelope(seconds: float, times: Vector4) -> float:
 	return smoothstep(times.x,times.y,seconds)*(1.0-smoothstep(times.z,times.w,seconds))
 
 func dialogue_expression(cue: String, seconds: float) -> void:
+	var accent: float = BLINK_BEATS.get(cue,INF)
+	if cue == eye_cue and previous_voice_time < accent and seconds >= accent and seconds-previous_voice_time < .25 and since_blink > 1.25:
+		start_blink()
+	eye_cue = cue
+	previous_voice_time = seconds
 	face_goal.fill(0.0)
 	for event in FACE_BEATS.get(cue,[]):
 		var times: Vector4 = event[0]
@@ -369,7 +425,6 @@ func dialogue_expression(cue: String, seconds: float) -> void:
 
 func pose(delta: float, walking: bool, pace: float, dance: bool, beat: float) -> void:
 	super.pose(delta,walking,pace,dance,beat)
-	performance_clock += delta
 	var low := 0.0
 	var high := 0.0
 	if speaking and spectrum:
@@ -390,5 +445,6 @@ func pose(delta: float, walking: bool, pace: float, dance: bool, beat: float) ->
 			speech_mesh.set_blend_shape_value(speech_mesh.find_blend_shape_by_name(names[i]),weights[i])
 	rotate_local("Neck",Vector3(-.045*face_values[2],0,(face_values[0]-face_values[1])*.08))
 	rotate_local("Jaw",Vector3(.026*lips,0,0))
-	for side in [".L",".R"]:
-		rotate_local("Lid"+side,Vector3(-.17*pow(maxf(0,cos(performance_clock*1.57)),24),0,0))
+	if walking:
+		gaze = gaze.move_toward(Vector2.ZERO,delta*5.0)
+	animate_eyes(delta)

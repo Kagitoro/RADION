@@ -20,6 +20,7 @@ func run(collected: Array[String]) -> void:
 	await check_cigarette()
 	await check_music_library()
 	await check_club()
+	await check_dj_preparation()
 	await check_subway()
 	await check_intro()
 	await check_home_interactions()
@@ -28,7 +29,8 @@ func run(collected: Array[String]) -> void:
 	expect(phone.visible and home.modal, "Телефон: P не открыл экран")
 	for app in ["messages", "map", "bank", "gigs", "shop", "camera", "settings", "news"]:
 		phone.show_page(app)
-		expect(phone.body.get_child_count()>0, "Телефон: пустой экран "+app)
+		var populated: bool = phone.maps.labels.size() == 8 and phone.shell.finder.visible if app == "map" else phone.body.get_child_count() > 0
+		expect(populated, "Телефон: пустой экран "+app)
 	expect(phone.places().size()==8 and phone.places()[7][0]=="Skyline Rooftop", "Телефон: отсутствуют метки карты или Skyline Rooftop")
 	home._unhandled_input(key_event(KEY_ESCAPE))
 	expect(not phone.visible and not home.modal, "Телефон: Esc не вернул управление")
@@ -457,6 +459,95 @@ func check_club() -> void:
 	club_dj.close()
 	shift.active = false
 
+func check_dj_preparation() -> void:
+	var codec := preload("res://scripts/multiplayer/walk_game_state.gd").new(home)
+	for dj: DJStation in [home.night_game.dj, home.night_game.club_dj]:
+		var club := dj == home.night_game.club_dj
+		var prefix := "DJ preparation / " + ("club" if club else "home")
+		var before := codec.station_snapshot(dj, club)
+		for player in dj.party.music:
+			player.stop()
+			player.stream = null
+		dj.use_builtin()
+		dj.music_library.bundled_view = true
+		dj.open(true)
+		var library := dj.music_library
+		expect(library.listing.item_count == 3, prefix + " bundled catalog")
+		library.listing.select(0)
+		library.load_selection(0, false)
+		dj.toggle_deck(0)
+		await wait(.1)
+		var first := dj.party.music[0]
+		var before_prepare := first.stream
+		var first_level := AudioServer.get_bus_volume_db(dj.deck_buses[0])
+		library.listing.select(1)
+		library.prepare_selection()
+		expect(dj.deck_key(1) == DJStation.bundle_path(1) and not dj.party.music[1].playing,
+				prefix + " prepared deck B")
+		expect(not dj.load_file(DJStation.bundle_path(2), 0, false) and first.stream == before_prepare
+				and first.playing and is_equal_approx(AudioServer.get_bus_volume_db(dj.deck_buses[0]), first_level),
+				prefix + " audible deck protected")
+		dj.toggle_monitor(1)
+		expect(dj.monitor_deck == 1 and dj.monitor.playing and not dj.party.music[1].playing
+				and AudioServer.is_bus_effect_enabled(dj.party.music_bus, dj.monitor_pan_slot),
+				prefix + " split cue while B is stopped")
+		dj.seek(1, 9.0)
+		await wait(.1)
+		dj.jog(1, 2.0)
+		await wait(.1)
+		expect(dj.monitor.get_playback_position() >= 11.0 and not dj.party.music[1].playing,
+				prefix + " jog preview without starting B on air")
+		dj.open(false)
+		expect(dj.monitor_deck == 1 and first.playing and dj.deck_key(1) == DJStation.bundle_path(1),
+				prefix + " laptop to controller retains state")
+		dj.toggle_monitor(1)
+		dj.toggle_deck(1)
+		await wait(.1)
+		dj.seek(0, 18.11)
+		dj.seek(1, 19.38)
+		await wait(.06)
+		dj.sync_deck(1)
+		await wait(.05)
+		var phase_error := absf(dj.beat_phase(0, dj.deck_position(0)) - dj.beat_phase(1, dj.deck_position(1)))
+		expect(absf(dj.party.music[1].pitch_scale * dj.bpm_fields[1].value - dj.bpm_fields[0].value) < .02
+				and minf(phase_error, 1.0 - phase_error) < .16, prefix + " measured beat sync")
+		dj.cross_slider.value = 0.0
+		await wait(.09)
+		expect(absf(AudioServer.get_bus_volume_db(dj.deck_buses[0]) + 3.01) < .1
+				and absf(AudioServer.get_bus_volume_db(dj.deck_buses[1]) + 3.01) < .1
+				and not dj.can_load(0) and not dj.can_load(1), prefix + " center blend")
+		dj.set_eq(-.5, 1, 0)
+		expect(is_equal_approx(dj.eq[1].get_band_gain_db(0), -15.0), prefix + " EQ")
+		dj.set_eq(0.0, 1, 0)
+		dj.cross_slider.value = 1.0
+		await wait(.09)
+		expect(dj.load_file(DJStation.bundle_path(2), 0, false) and dj.party.music[1].playing,
+				prefix + " prepare A after transfer")
+		dj.toggle_deck(0)
+		dj.bpm_fields[1].value = 150.0
+		dj.tempo_faders[1].value = 0.0
+		var original_tempo := dj.party.music[0].pitch_scale
+		dj.sync_deck(0)
+		expect(dj.bpm_origins[1] == "manual" and dj.party.music[0].pitch_scale == original_tempo
+				and dj.controller_message.contains("10%"), prefix + " out-of-range sync")
+		dj.toggle_deck(0)
+		expect(dj.party.music[0].stream_paused, prefix + " pause")
+		var snapshot := codec.station_snapshot(dj, club)
+		expect(snapshot.tracks[0][0] == -1 and snapshot.tracks[0][4].size() == 11,
+				prefix + " unknown bundled source remains safe for legacy readers")
+		dj.party.music[0].stop()
+		dj.party.music[0].stream = null
+		codec.apply_station(dj, club, snapshot)
+		expect(dj.deck_key(0) == DJStation.bundle_path(2) and dj.party.music[0].stream != null
+				and dj.party.music[0].stream_paused, prefix + " bundled snapshot roundtrip")
+		dj.toggle_monitor(0)
+		dj._input(key_event(KEY_ESCAPE))
+		await wait(.55)
+		expect(not dj.is_open() and dj.monitor_deck == -1 and dj.party.music[1].playing,
+				prefix + " Esc stops cue only")
+		dj.use_builtin()
+		codec.apply_station(dj, club, before)
+
 func check_main_menu() -> void:
 	var menu := home.night_game.menu
 	var intro := home.night_game.intro
@@ -539,7 +630,7 @@ func check_intro() -> void:
 	check_arrival_lanes(intro)
 	var car_start := intro.cabin.position.z
 	await wait(.24)
-	expect(intro.cabin.position.z-car_start>2.0, "Интро: машина не едет по трассе")
+	expect(intro.cabin.position.z-car_start>.03, "Интро: машина не едет по трассе")
 	intro.elapsed = intro.WAKE_CALL-.08
 	await wait(.24)
 	expect(intro.fade.color.a>.95 and intro.wake_voice.playing, "Интро: Кир не слышен сквозь сон")
@@ -578,8 +669,10 @@ func check_intro() -> void:
 	await wait(.25)
 	expect(intro.line == intro.PHONE_LINE+1, "Интро: реплики не переключаются")
 	expect(not intro.subtitle.text.is_empty() and not intro.speaker.text.is_empty(), "Интро: субтитры не показываются")
-	while intro.line<intro.EXIT_LINE:
+	while intro.line<intro.EXIT_LINE-1:
 		intro.advance_line()
+	await check_arrival_drive(intro)
+	intro.advance_line()
 	check_arrival_parking(intro)
 	expect(intro.LINES[intro.EXIT_LINE-1][0]==1 and intro.LINES[intro.EXIT_LINE+1][4]=="acted_door", "Интро: выход должен быть перед первым разговором снаружи")
 	intro.elapsed = 2.24
@@ -671,6 +764,26 @@ func check_arrival_yield(district: NightDistrict) -> void:
 	district.traffic = fleet
 	bus.car.transform = saved_pose
 
+func check_arrival_drive(intro: ArrivalIntro) -> void:
+	var district := home.night_world.district
+	intro.set_process(false)
+	district.set_process(false)
+	var greatest_step := 0.0
+	for frame in 3000:
+		var before := intro.cabin.position
+		district.step_traffic(.05,district.to_local(intro.camera.global_position),true)
+		intro.update_shot(.05)
+		greatest_step = maxf(greatest_step,before.distance_to(intro.cabin.position))
+		if intro.exit_ready:
+			break
+		if frame%5==0:
+			await home.get_tree().physics_frame
+	expect(intro.exit_ready,"Интро: непрерывный маршрут не достиг парковки")
+	expect(greatest_step<.6,"Интро: скачок машины на маршруте")
+	expect(intro.cabin.position.distance_to(intro.FIRST_PARK)<.02,"Интро: машина не доехала до дома")
+	intro.set_process(true)
+	district.set_process(true)
+
 func check_arrival_parking(intro: ArrivalIntro) -> void:
 	intro.elapsed = 0.0
 	intro.update_shot(0.0)
@@ -678,6 +791,7 @@ func check_arrival_parking(intro: ArrivalIntro) -> void:
 	intro.elapsed = 1.24
 	intro.update_shot(0.0)
 	var finish := intro.cabin.global_position
+	expect(start.distance_to(finish)<.001,"Интро: после парковки машина переместилась при начале выхода")
 	var size: Vector3 = NightDistrict.CAR_SIZES[1]
 	var swept := BoxShape3D.new()
 	swept.size = size + Vector3.BACK * start.distance_to(finish)

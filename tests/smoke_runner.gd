@@ -25,9 +25,54 @@ func run() -> void:
 	collector = ErrorCollector.new()
 	OS.add_logger(collector)
 	var errors: Array[String] = []
+	check_phone_media(errors)
 	await HomeSmokeTest.new(home).run(errors)
 	await GameplaySmokeTest.new(home).run(errors)
 	await start_restart_check(errors)
+
+func check_phone_media(errors: Array[String]) -> void:
+	var gallery := preload("res://scripts/phone/phone_gallery.gd").new()
+	var image := Image.create(16, 24, false, Image.FORMAT_RGB8)
+	image.fill(Color.CORNFLOWER_BLUE)
+	var file := "phone-photo-storage-probe.png"
+	if gallery.save_photo(image, "storage-probe") != OK or gallery.load_photo(file) == null:
+		errors.append("Галерея: снимок не сохранился")
+	var restored := preload("res://scripts/phone/phone_gallery.gd").new()
+	if not restored.files(restored.PHOTO_PREFIX, ".png").has(file):
+		errors.append("Галерея: снимок исчез при пересоздании")
+	var metadata := SavePaths.file(file.get_basename() + ".json")
+	var info = JSON.parse_string(FileAccess.get_file_as_string(metadata))
+	if not info is Dictionary or info.get("version") != 1 or info.get("width") != 16:
+		errors.append("Галерея: неверные метаданные")
+	DirAccess.remove_absolute(metadata)
+	if restored.load_photo(file) == null or GameReset.progress_files().has(SavePaths.file(file)):
+		errors.append("Галерея: несовместимость старых фото или сброса прогресса")
+	DirAccess.remove_absolute(SavePaths.file(file))
+	for index in 14:
+		gallery.save_photo(image, "page-probe-%02d" % index)
+	var phone := home.night_game.phone
+	gallery.build(phone)
+	if phone.body.find_child("Photo_11", false, false) == null or phone.body.find_child("Photo_12", false, false) != null:
+		errors.append("Галерея: первая страница не ограничена 12 фото")
+	gallery.change_page(phone, 1)
+	if phone.body.find_child("Photo_12", false, false) == null:
+		errors.append("Галерея: снимки после первой страницы недоступны")
+	var corrupt := FileAccess.open(SavePaths.file("phone-photo-corrupt.png"), FileAccess.WRITE)
+	corrupt.store_string("invalid image")
+	corrupt.close()
+	if gallery.load_photo("phone-photo-corrupt.png") != null:
+		errors.append("Галерея: повреждённое фото принято")
+	for name in DirAccess.get_files_at(SavePaths.file("")):
+		if name.begins_with("phone-photo-page-probe-") or name == "phone-photo-corrupt.png":
+			DirAccess.remove_absolute(SavePaths.file(name))
+	phone.show_page("map")
+	phone.maps.select_id("skyline")
+	if phone.maps.selected_id != "skyline":
+		errors.append("Карты: выбор по ID не работает")
+	phone.maps.clear_destination()
+	if phone.maps.selected != -1:
+		errors.append("Карты: ориентир не снят")
+	phone.show_page("home")
 
 ## Last check: press "Start over" in the pause menu. The scene reloads, a new
 ## Home starts a new runner, and finish_restart_check() verifies the fresh game.
@@ -145,7 +190,7 @@ func check_phone_visual() -> bool:
 	var world_phone := home.player.phone_world_prop
 	var body_holding := world_phone.visible and world_phone.global_position.distance_to(phone.device.global_position) < .35
 	await snap_phone_grip(phone)
-	var menu_aimed := check_phone_menu_look(phone)
+	var menu_aimed := await check_phone_menu_look(phone)
 	phone_click(phone, phone.apps.find_child("App_camera", true, false))
 	await snap("phone-camera")
 	if not phone.camera_mode or not phone.camera_app.previewing():
@@ -192,11 +237,24 @@ func check_phone_visual() -> bool:
 	var exited: bool = phone.page == "home" and phone.visible and not phone.camera_mode and not phone.camera_app.previewing() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and phone.device.position.is_equal_approx(phone.READ_POSITION)
 	phone_click(phone, phone.apps.find_child("OpenGallery", true, false))
 	await snap("phone-gallery")
-	var photo := phone.body.get_child(0) as TextureRect
-	var saved: bool = photo != null and photo.texture != null and phone.body.get_child_count() == 5 and not phone.camera_app.previewing()
+	var gallery = phone.camera_app.media
+	var photos: Array[String] = gallery.files(gallery.PHOTO_PREFIX, ".png")
+	var saved: bool = photos.size() == 4 and gallery.load_photo(photos[0]) != null and not phone.camera_app.previewing()
 	phone_click(phone, phone.shell.scroll, MOUSE_BUTTON_WHEEL_DOWN)
 	await home.get_tree().process_frame
 	var scrolled: bool = phone.shell.scroll.scroll_vertical > 0
+	phone.shell.scroll.scroll_vertical = 0
+	await home.get_tree().process_frame
+	phone_click(phone, phone.apps.find_child("Photo_0", true, false))
+	await snap("phone-photo")
+	saved = saved and phone.page == "photo"
+	gallery.adjacent(phone, photos[0], 1)
+	saved = saved and phone.page == "photo"
+	gallery.confirm_delete(phone, photos[0])
+	await snap("phone-delete")
+	phone_click(phone, phone.apps.find_child("ConfirmDelete", true, false))
+	await home.get_tree().process_frame
+	saved = saved and gallery.files(gallery.PHOTO_PREFIX, ".png").size() == 3 and not FileAccess.file_exists(SavePaths.file(photos[0].get_basename() + ".json"))
 	phone_click(phone, phone.apps.find_child("Back", true, false))
 	await home.get_tree().process_frame
 	var returned_home: bool = phone.page == "home" and not phone.camera_app.previewing()
@@ -239,6 +297,33 @@ func check_phone_grip_input(phone: Control) -> bool:
 	await snap("phone-grip-tilted")
 	phone_click(phone, phone.apps.find_child("App_map", true, false))
 	var clicked: bool = phone.page == "map"
+	await snap("phone-map")
+	var maps = phone.maps
+	var landscape: bool = phone.device.position.is_equal_approx(phone.MAP_POSITION)
+	var readable := true
+	for index in range(maps.label_rects.size()):
+		for other in range(index):
+			readable = readable and not maps.label_rects[index].intersects(maps.label_rects[other])
+	phone_click(phone, phone.apps.find_child("MapPlace_skyline", true, false))
+	await home.get_tree().process_frame
+	clicked = clicked and landscape and readable
+	clicked = clicked and maps.selected_id == "skyline"
+	maps.clear_destination()
+	clicked = clicked and maps.selected == -1
+	maps.change_zoom(.5)
+	clicked = clicked and maps.zoom == 1.5
+	maps.pan = Vector2(30, 20)
+	phone_click(phone, phone.apps.find_child("MapFit", true, false))
+	await home.get_tree().process_frame
+	clicked = clicked and maps.zoom == 1.0 and maps.pan == Vector2.ZERO
+	maps.open_place(phone, "radion")
+	clicked = clicked and phone.page == "map" and maps.selected_id == "radion"
+	await home.get_tree().create_timer(.5).timeout
+	phone_click(phone, phone.apps.find_child("MapBack", true, false))
+	await home.get_tree().create_timer(.5).timeout
+	clicked = clicked and phone.page == "home" and phone.device.position.is_equal_approx(phone.READ_POSITION)
+	phone_click(phone, phone.apps.find_child("App_map", true, false))
+	await home.get_tree().create_timer(.5).timeout
 	phone.close()
 	await home.get_tree().create_timer(.10).timeout
 	var mid_lower: Transform3D = phone.device.transform
@@ -246,7 +331,7 @@ func check_phone_grip_input(phone: Control) -> bool:
 	phone.open()
 	var continuous: bool = phone.device.transform.is_equal_approx(mid_lower)
 	await snap("phone-grip-reopened")
-	var raised: bool = phone.device.position.is_equal_approx(phone.READ_POSITION)
+	var raised: bool = phone.device.position.is_equal_approx(phone.CARRY_POSITION)
 	camera.rotation = camera_rotation
 	camera.fov = fov
 	fallback.queue_free()
@@ -300,17 +385,12 @@ func phone_motion(delta: Vector2) -> void:
 	home.get_viewport().push_input(motion, true)
 
 func check_phone_menu_look(phone: Control) -> bool:
-	var bounds := home.get_viewport().get_visible_rect()
 	var start := home.player.rotation.y
-	var display_center := home.player.camera.unproject_position(phone.device.global_position)
-	phone_motion(display_center - phone.menu_pointer)
 	var yaw := home.player.rotation.y
 	phone_motion(Vector2(32, 0))
 	var over_display := angle_difference(yaw, home.player.rotation.y)
-	var ok := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not is_zero_approx(over_display)
+	var ok: bool = not phone.screen_interaction and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not is_zero_approx(over_display)
 	for sign_x: int in [1, -1]:
-		phone_motion(Vector2(sign_x * bounds.size.x, 0))
-		var edge: Vector2 = phone.menu_pointer
 		var turn := 0.0
 		for step in 96:
 			yaw = home.player.rotation.y
@@ -318,12 +398,40 @@ func check_phone_menu_look(phone: Control) -> bool:
 			var increment := angle_difference(yaw, home.player.rotation.y)
 			ok = ok and is_equal_approx(increment, sign_x * over_display)
 			turn += increment
-		ok = ok and absf(turn) > TAU and phone.menu_pointer == edge
+		ok = ok and absf(turn) > TAU
 	home.player.rotation.y = start
+	for interactive in [false, true]:
+		if interactive:
+			camera_mouse(MOUSE_BUTTON_RIGHT)
+		var from := home.player.global_position
+		Input.action_press("move_back")
+		await home.get_tree().create_timer(.2).timeout
+		Input.action_release("move_back")
+		ok = ok and home.player.global_position.distance_to(from) > .05 and phone.screen_interaction == interactive
+	yaw = home.player.rotation.y
+	phone_motion(Vector2(10000, -10000))
+	var inside := Rect2(Vector2.ZERO, Vector2(phone.apps.size)).has_point(phone.pointer_position)
+	ok = ok and inside and is_equal_approx(yaw, home.player.rotation.y)
+	phone.pointer_position = Vector2(phone.apps.size) * .5
+	phone.menu_pointer = phone.project_pointer()
+	var held := InputEventMouseButton.new()
+	held.button_index = MOUSE_BUTTON_LEFT
+	held.pressed = true
+	home.get_viewport().push_input(held, true)
+	var page: String = phone.page
+	camera_mouse(MOUSE_BUTTON_RIGHT)
+	ok = ok and not phone.screen_interaction and not phone.screen_button_down and phone.page == page
+	phone_motion(Vector2(32, 0))
+	ok = ok and not is_equal_approx(yaw, home.player.rotation.y)
+	home.player.rotation.y = start
+	print("PHONE_CONTROLS modes_and_walk=%s" % ok)
 	return ok
 
 func phone_click(phone: Control, target: Control, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
-	var uv: Vector2 = target.get_global_rect().get_center() / Vector2(phone.apps.size)
+	if not phone.screen_interaction:
+		camera_mouse(MOUSE_BUTTON_RIGHT)
+	phone.menu_pointer = phone.project_pointer()
+	var uv: Vector2 = (target.get_global_transform() * (target.size * .5)) / Vector2(phone.apps.size)
 	var display: Vector2 = phone.PhoneModel.DISPLAY
 	var on_screen := Vector3((uv.x - .5) * display.x, (.5 - uv.y) * display.y, .0071)
 	var aim := home.player.camera.unproject_position(phone.device.to_global(on_screen))

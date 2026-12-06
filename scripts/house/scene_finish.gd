@@ -4,12 +4,20 @@ extends Node
 const MIRROR_LAYER := 2
 const REFLECTED_HEAD_LAYER := 3
 const WALL_HEIGHT := 2.70
+const STOCK_CEILING := 2.63
+const STOCK_ROOMS := ["base-38", "base-39", "base-40", "base-41", "base-135"]
+const ART := preload("res://scripts/house/house_art.gd")
 
 var home: Home
 var mirror: MeshInstance3D
 var mirror_camera: Camera3D
 var mirror_view: SubViewport
 var ceilings := {}
+var joinery: Node3D
+var artwork: Node3D
+var forest_trunks: MultiMesh
+var forest_leaves: MultiMesh
+const CROWN_TIERS := 5
 var paint := StandardMaterial3D.new()
 
 func _init(game_home: Home) -> void:
@@ -68,13 +76,26 @@ func sync_ceilings() -> void:
 			material.albedo_color = Color("#e1ded3")
 			material.roughness = .92
 			model.material_override = material
+			var body := StaticBody3D.new()
+			body.collision_mask = 0
+			var collider := CollisionShape3D.new()
+			collider.shape = BoxShape3D.new()
+			# Keep the first-person near plane below the visible slab at the jump apex.
+			collider.position.y = -.065
+			body.add_child(collider)
+			model.add_child(body)
 			home.add_child(model)
 			ceilings[row.id] = model
 		var slab := model.mesh as BoxMesh
 		var built: bool = home.rooms.built_room(row)
 		slab.size = Vector3(float(row.w)+.024,.05,float(row.d)+.024)
+		var collider := model.get_child(0).get_child(0) as CollisionShape3D
+		(collider.shape as BoxShape3D).size = slab.size
 		var top: float = home.rooms.floor_surface(row)+WALL_HEIGHT
-		if not built:
+		if str(row.id) in STOCK_ROOMS:
+			# Sit below the imported ceiling faces and overlap the wall heads.
+			top = float(row.y) + STOCK_CEILING + slab.size.y
+		elif not built:
 			top += .027
 			var key := str(row.id)
 			if not str(row.get("zone","")).is_empty():
@@ -83,6 +104,44 @@ func sync_ceilings() -> void:
 				top += float(key.hash()%31)*.00055
 		model.position = Vector3(float(row.x),top-.025,float(row.z))
 		model.rotation.y = deg_to_rad(float(row.r))
+	sync_wall_joins()
+	sync_hall_landing()
+	if artwork == null:
+		artwork = Node3D.new()
+		artwork.name = "HouseArtwork"
+		add_child(artwork)
+	ART.sync(home, artwork)
+
+func sync_hall_landing() -> void:
+	var landing: Node3D = home.nodes.get("copy-godot-732106-19")
+	var hall: Node3D = home.nodes.get("base-39")
+	if landing == null or hall == null:
+		return
+	for mesh: MeshInstance3D in hall.find_children("*","MeshInstance3D",true,false):
+		if mesh.material_override is ShaderMaterial:
+			for floor_mesh: MeshInstance3D in landing.find_children("*","MeshInstance3D",true,false):
+				floor_mesh.material_override = mesh.material_override
+			return
+
+func sync_wall_joins() -> void:
+	if joinery == null:
+		joinery = Node3D.new()
+		joinery.name = "HouseWallJoins"
+		add_child(joinery)
+	for child in joinery.get_children():
+		child.free()
+	for piece in home.seams.collect():
+		if piece.template != "wall":
+			continue
+		var body := StaticBody3D.new()
+		body.collision_mask = 0
+		body.position = Vector3(piece.x,piece.y,piece.z)
+		body.rotation.y = deg_to_rad(piece.r)
+		joinery.add_child(body)
+		var size := Vector3(float(piece.w)+.02,piece.h,piece.d)
+		var center := Vector3(0,size.y*.5,0)
+		home.openings.box(body,center,size,paint)
+		home.openings.shape(body,center,size)
 
 func setup_mirror() -> void:
 	var frame: Node3D = home.nodes.get("base-74")
@@ -201,7 +260,7 @@ func landscape(env: Environment) -> void:
 		var trunk_width := height*.028
 		trunks.append(Transform3D(Basis.from_scale(Vector3(trunk_width,height*.72,trunk_width)),base+Vector3.UP*height*.36))
 		var tint := Color("#365c42").lerp(Color("#819450"),rng.randf_range(.05,.9))
-		for tier in range(5):
+		for tier in range(CROWN_TIERS):
 			var crown_radius := height*rng.randf_range(.15,.25)*(1.0-.095*tier)
 			var offset := Vector3(rng.randf_range(-.55,.55),height*(.49+.10*tier),rng.randf_range(-.55,.55))
 			var basis := Basis(Vector3.UP,rng.randf_range(0,TAU)).scaled_local(Vector3(crown_radius,crown_radius*1.25,crown_radius))
@@ -213,15 +272,15 @@ func landscape(env: Environment) -> void:
 	trunk.height = 1.0
 	trunk.radial_segments = 7
 	trunk.rings = 0
-	scatter(trunk,trunks,[],Color("#6b5340"))
+	forest_trunks = scatter(trunk,trunks,[],Color("#6b5340"))
 	var crown := SphereMesh.new()
 	crown.radius = 1.0
 	crown.height = 2.0
 	crown.radial_segments = 13
 	crown.rings = 7
-	scatter(crown,leaves,colors,Color.WHITE)
+	forest_leaves = scatter(crown,leaves,colors,Color.WHITE)
 
-func scatter(mesh: Mesh, transforms: Array[Transform3D], colors: Array[Color], tint: Color) -> void:
+func scatter(mesh: Mesh, transforms: Array[Transform3D], colors: Array[Color], tint: Color) -> MultiMesh:
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.use_colors = not colors.is_empty()
@@ -240,4 +299,18 @@ func scatter(mesh: Mesh, transforms: Array[Transform3D], colors: Array[Color], t
 	finish.roughness = 1.0
 	grove.material_override = finish
 	home.add_child(grove)
+	return batch
+
+func clear_backyard_trees(plot: Rect2, passage: Rect2) -> void:
+	for index in forest_trunks.instance_count:
+		var trunk := forest_trunks.get_instance_transform(index)
+		var at := Vector2(trunk.origin.x, trunk.origin.z)
+		if not plot.has_point(at) and not passage.has_point(at):
+			continue
+		# Keep the whole tree together in the grove beyond the back fence.
+		var shift := Vector3.RIGHT * (plot.end.x + 2.0 - at.x + index % 7)
+		forest_trunks.set_instance_transform(index, trunk.translated(shift))
+		for tier in CROWN_TIERS:
+			var leaf := index * CROWN_TIERS + tier
+			forest_leaves.set_instance_transform(leaf, forest_leaves.get_instance_transform(leaf).translated(shift))
 

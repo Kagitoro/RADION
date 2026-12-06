@@ -9,21 +9,21 @@ const ASPHALT_TEXTURE = preload("res://assets/city/asphalt.jpg")
 const CURB_HEIGHT := .09
 const WALKS := [
 	Rect2(-15.53,-27.8,1.43,25.95), Rect2(-15.53,1.85,1.43,25.35),
-	Rect2(-61.5,-17.3,2.8,35.1), Rect2(-52.0,-17.3,2.6,34.6),
-	Rect2(-51.6,24.7,28.0,2.45), Rect2(-48.5,17.45,23.0,.60),
+	Rect2(-61.5,-16.0,2.35,32.0), Rect2(-51.45,-12.0,2.05,24.0),
+	Rect2(-51.6,24.7,28.0,2.45), Rect2(-46.0,16.0,18.0,.60),
 ]
 const STREET_PICKUP = preload("res://assets/city/cabin/kir_pickup.tscn")
 const CAR_SIZES := [Vector3(1.84,1.68,3.87),Vector3(2.10,1.89,4.91)]
 const BOUNDS := Rect2(-77,-35,63.1,69)
 const SOUTH_GATE := Vector2(-61.1, -50.15)
 const WEST_AVENUE_X := -55.30
-const WEST_TURN_RADIUS := 4.6
+const WEST_TURN_RADIUS := 7.0
 const WIDE_TURN_LENGTH := 8.0
 # Covers the swept bus body and the pickup's nose at either end of the avenue.
-const JUNCTION_HALF_SPAN := 14.0
+const JUNCTION_HALF_SPAN := 16.0
 const TRAFFIC_ROUTE := [
-	Vector3(-18.55,0,-20.4), Vector3(-18.55,0,20.55),
-	Vector3(WEST_AVENUE_X+1.2,0,20.55), Vector3(WEST_AVENUE_X+1.2,0,-20.4),
+	Vector3(-20.40,0,-18.95), Vector3(-20.40,0,19.55),
+	Vector3(WEST_AVENUE_X+1.75,0,19.55), Vector3(WEST_AVENUE_X+1.75,0,-18.95),
 ]
 
 var world: NightWorld
@@ -62,7 +62,7 @@ func build() -> void:
 	world.box(self,gate_at,gate_shape.size,Color.TRANSPARENT,true,true)
 	(get_child(-1) as StaticBody3D).collision_layer = 0
 	world.box(self,Vector3(-76.9,.65,center.y),Vector3(.22,1.3,69),Color("#383d4c"),true)
-	for interval in [Vector2(-35,-1.7),Vector2(1.7,34)]:
+	for interval in [Vector2(-35,-26),Vector2(-14,-1.7),Vector2(1.7,34)]:
 		world.box(self,Vector3(-13.91,.65,(interval.x+interval.y)*.5),Vector3(.11,1.3,interval.y-interval.x),Color("#353e4e"),true)
 	build_roads()
 	build_blocks()
@@ -299,7 +299,7 @@ func build_traffic_curve() -> void:
 	traffic_curve.bake_interval = .13
 	for index in TRAFFIC_ROUTE.size():
 		var point: Vector3 = TRAFFIC_ROUTE[index]
-		var radius := WEST_TURN_RADIUS if index >= 2 else 5.65
+		var radius := WEST_TURN_RADIUS
 		var handle := radius * .5523
 		var incoming := (point-Vector3(TRAFFIC_ROUTE[posmod(index-1,TRAFFIC_ROUTE.size())])).normalized()
 		var outgoing := (Vector3(TRAFFIC_ROUTE[(index+1)%TRAFFIC_ROUTE.size()])-point).normalized()
@@ -362,10 +362,9 @@ func advance_arrival(z: float, step: float, delta: float) -> float:
 		if z > stop_z + .001:
 			continue
 		for entry in traffic:
-			if entry.car.length_m < WIDE_TURN_LENGTH:
-				continue
 			var ahead := wrapf(west_junction_offsets[junction] - float(entry.distance), -route_length*.5, route_length*.5)
-			if ahead > -JUNCTION_HALF_SPAN and ahead < JUNCTION_HALF_SPAN - .001:
+			var occupied_span: float = JUNCTION_HALF_SPAN if entry.car.length_m >= WIDE_TURN_LENGTH else entry.car.length_m * .5 + 2.0
+			if ahead > -occupied_span and ahead < occupied_span:
 				var room := maxf(0.0, stop_z - z)
 				step = minf(step, minf(room, room * 1.5 * delta))
 	arrival_z = z + step
@@ -381,7 +380,8 @@ func step_traffic(delta: float, observer: Vector3, cinematic := false) -> void:
 		var distance := previous[index]
 		var car = route.car
 		var room := route_length
-		if car.length_m >= WIDE_TURN_LENGTH and is_finite(arrival_z):
+		var following_speed := float(route.cruise)
+		if is_finite(arrival_z):
 			for junction in west_junction_offsets.size():
 				var corner_z: float = TRAFFIC_ROUTE[2+junction].z
 				if arrival_z <= corner_z-JUNCTION_HALF_SPAN+.001 or arrival_z > corner_z+JUNCTION_HALF_SPAN:
@@ -392,15 +392,28 @@ func step_traffic(delta: float, observer: Vector3, cinematic := false) -> void:
 		for other in range(previous.size()):
 			if other != index:
 				var clearance := maxf(TRAFFIC_GAP,(car.length_m+traffic[other].car.length_m)*.5+2.65)
-				room = minf(room,fposmod(previous[other]-distance,route_length)-clearance)
+				var available := fposmod(previous[other]-distance,route_length)-clearance
+				if available < room:
+					room = available
+					following_speed = minf(float(route.cruise), float(traffic[other].speed) + maxf(0.0, available - float(route.speed)*1.8)*.5)
 		room = maxf(0.0,room)
 		var forward_point := traffic_point(distance+maxf(2.4,car.length_m*.5+.38))
 		var near_direction := traffic_point(distance+.9)-traffic_point(distance-.9)
 		var next_direction := traffic_point(distance+2.5)-traffic_point(distance+.35)
 		var steering := clampf(near_direction.signed_angle_to(next_direction,Vector3.UP)*2.7,-1,1)
-		var target_speed := minf(float(route.cruise)*lerpf(1.0,.59,absf(steering)),room*1.2)
+		var target_speed := minf(following_speed, sqrt(2.0*3.5*room))
+		# Brake before reaching a bend, using its curvature and comfortable lateral acceleration.
+		for lookahead in [0.0, 4.0, 9.0, 16.0]:
+			var before := traffic_point(distance+lookahead-1.0)
+			var middle := traffic_point(distance+lookahead)
+			var after := traffic_point(distance+lookahead+1.0)
+			var curvature := absf((middle-before).signed_angle_to(after-middle,Vector3.UP))
+			var corner_speed := minf(float(route.cruise),sqrt(1.2/maxf(curvature,.001)))
+			target_speed = minf(target_speed,sqrt(corner_speed*corner_speed+2.0*2.5*lookahead))
 		var brake_distance := 6.5 if cinematic else 3.25
-		var brake_for_observer := (not cinematic or not is_finite(arrival_z)) and forward_point.distance_to(observer)<brake_distance
+		var intro := world.home.night_game.intro
+		var riding := intro.active and intro.line < intro.EXIT_LINE
+		var brake_for_observer := not riding and (not cinematic or not is_finite(arrival_z)) and forward_point.distance_to(observer)<brake_distance
 		if brake_for_observer or forward_point.distance_to(pickup)<4.7:
 			target_speed = 0.0
 		var acceleration := 2.6 if target_speed>float(route.speed) else 8.0
@@ -409,9 +422,6 @@ func step_traffic(delta: float, observer: Vector3, cinematic := false) -> void:
 		distance = fposmod(distance+step,route_length)
 		route.distance = distance
 		place_traffic_car(car, distance)
-		# A cut can place the camera beside a car before it has time to brake.
-		var local_eye: Vector3 = car.transform.affine_inverse()*observer
-		var camera_clear: bool = absf(local_eye.x)>1.55 or absf(local_eye.z)>car.length_m*.5+.35 or local_eye.y>3.25
-		car.visible = not cinematic or camera_clear
+		car.visible = true
 		car.animate_wheels(step,steering,route.speed)
 		car.animate_driver(delta,steering,car.visible and car.position.distance_squared_to(observer)<28.0*28.0)

@@ -25,9 +25,12 @@ var dj_rig: GuestModel
 ## Index in dj_rig.arms of the arm on the player's right (the one that drinks and smokes),
 ## and the sign of its side in skeleton space (the model is turned around).
 var smoking_motion := false
-var reflected_grip_basis := Basis.IDENTITY
-var reflected_hand: Node3D
-var reflected_fingers: Skeleton3D
+var reflected_hands: Dictionary[FPHand, Node3D] = {}
+var reflected_fingers: Dictionary[FPHand, Skeleton3D] = {}
+## Last grip in skeleton space, used while an action arm returns to locomotion.
+var last_view_grip: Dictionary[FPHand, Transform3D] = {}
+var view_hand_blend: Dictionary[FPHand, float] = {}
+const HAND_BLEND_SECONDS := 0.24
 var drink_arm := 1
 var arm_side := -1.0
 var dj_mouth: Node3D
@@ -119,10 +122,12 @@ func fall_over() -> void:
 var surface_at: Callable
 var step_audio: AudioStreamPlayer
 var step_distance := .26
+const DIRT_STEPS := [preload("res://assets/audio/footsteps/default_dirt_footstep.1.ogg"), preload("res://assets/audio/footsteps/default_dirt_footstep.2.ogg")]
 const STEP_SOUNDS := {
 	"wood": [preload("res://assets/audio/footsteps/default_wood_footstep.1.ogg"), preload("res://assets/audio/footsteps/default_wood_footstep.2.ogg")],
 	"tile": [preload("res://assets/audio/footsteps/default_hard_footstep.1.ogg"), preload("res://assets/audio/footsteps/default_hard_footstep.2.ogg")],
-	"rug": [preload("res://assets/audio/footsteps/default_dirt_footstep.1.ogg"), preload("res://assets/audio/footsteps/default_dirt_footstep.2.ogg")],
+	"rug": DIRT_STEPS,
+	"dirt": DIRT_STEPS,
 }
 var step_index := 0
 # Contact times in seconds, measured on the DJ_Game shoe soles in each clip.
@@ -359,8 +364,8 @@ func phone_body_target() -> Transform3D:
 	return phone_viewmodel.global_transform.translated(global_basis * Vector3(.055, -.12, -.07))
 
 func update_dj_body(delta: float, moving: bool) -> void:
-	if reflected_hand:
-		reflected_hand.hide()
+	for hand: Node3D in reflected_hands.values():
+		hand.hide()
 	dj_rig.pose(delta,moving,Vector2(velocity.x,velocity.z).length()/WALK_SPEED,false,0.0)
 	var skeleton: Skeleton3D = dj_rig.skeleton
 	if kneel_amount>0:
@@ -380,15 +385,13 @@ func update_dj_body(delta: float, moving: bool) -> void:
 		dj_rig.point_arm(dj_rig.arms[index],fist+Vector3(-side*.025,lift,.075),Vector3(side,-.6,-.25))
 	if is_instance_valid(stage_gestures):
 		stage_gestures.pose(self, delta)
-	if view_model!=null and view_model.active:
+	if view_model != null and (view_model.active or not last_view_grip.is_empty()):
 		# During a hand action the body copies the viewmodel hands, so the mirror shows
 		# the same motion as the first-person view.
-		follow_view_hand(view_model.right,view_model.right_pivot,drink_arm,arm_side)
+		follow_view_hand(view_model.right,view_model.right_pivot,drink_arm,arm_side,delta)
 		if dj_rig.arms.size()==2:
-			follow_view_hand(view_model.left,view_model.left_pivot,1-drink_arm,-arm_side)
+			follow_view_hand(view_model.left,view_model.left_pivot,1-drink_arm,-arm_side,delta)
 		action_grip.global_position = skeleton.to_global(skeleton.get_bone_global_pose(arm.z).origin)
-		if view_model.right_pivot.is_visible_in_tree():
-			pose_reflected_hand(skeleton, arm.z)
 		return
 	var idle := Vector3(.25*arm_side,1.09,.33) if action_amount > .001 else skeleton.get_bone_global_pose(arm.z).origin
 	# Tuned for the +x arm (x mirrored for the other side: roll flips, pitch stays).
@@ -409,22 +412,33 @@ func update_dj_body(delta: float, moving: bool) -> void:
 	action_grip.global_position = skeleton.to_global(skeleton.get_bone_global_pose(arm.z).origin)
 	action_grip.rotation = tilt
 
-func pose_reflected_hand(body_skeleton: Skeleton3D, wrist: int) -> void:
-	var hand := view_model.right
+func pose_reflected_hand(hand: FPHand, wrist: int, basis: Basis) -> void:
+	var reflected_hand: Node3D = reflected_hands.get(hand)
 	if reflected_hand == null:
 		reflected_hand = FPHand.ARM_MODEL.instantiate()
+		reflected_hands[hand] = reflected_hand
 		avatar.add_child(reflected_hand)
-		reflected_fingers = reflected_hand.find_children("*","Skeleton3D",true,false)[0]
+		reflected_fingers[hand] = reflected_hand.find_children("*","Skeleton3D",true,false)[0]
 		for mesh: MeshInstance3D in reflected_hand.find_children("*","MeshInstance3D",true,false):
 			mesh.layers = 4
 			mesh.visible = mesh.mesh.surface_get_material(0).resource_name == "Skin"
 			mesh.extra_cull_margin = 1.0
 	reflected_hand.show()
-	reflected_hand.global_transform = Transform3D(reflected_grip_basis, action_grip.global_position) * hand.arm.transform
-	for i in reflected_fingers.get_bone_count():
-		reflected_fingers.set_bone_pose(i, hand.skeleton.get_bone_pose(i))
-	reflected_fingers.set_bone_pose_scale(reflected_fingers.find_bone("forearm"), Vector3.ONE * .002)
-	body_skeleton.set_bone_pose_scale(wrist, Vector3.ONE * .002)
+	var body := dj_rig.skeleton
+	var origin := body.to_global(body.get_bone_global_pose(wrist).origin)
+	reflected_hand.global_transform = Transform3D(basis,origin) * hand.arm.transform
+	var fingers := reflected_fingers[hand]
+	for i in fingers.get_bone_count():
+		fingers.set_bone_pose(i, hand.skeleton.get_bone_pose(i))
+	fingers.set_bone_pose_scale(fingers.find_bone("forearm"), Vector3.ONE * .002)
+	body.set_bone_pose_scale(wrist, Vector3.ONE * .002)
+
+func reflected_prop_transform(item: Node3D) -> Transform3D:
+	for hand: FPHand in reflected_hands:
+		var copy := reflected_hands[hand]
+		if copy.visible and item.get_parent() == hand.get_parent():
+			return copy.global_transform * hand.arm.global_transform.affine_inverse() * item.global_transform
+	return Transform3D(item.global_basis,view_to_body(item.global_position))
 
 ## World point of the viewmodel moved onto the body: the viewmodel brings items to a
 ## presentation "mouth" a little below and in front of the real one, so near the
@@ -435,16 +449,52 @@ func view_to_body(point: Vector3) -> Vector3:
 	return point+(dj_mouth.global_position-view_model.mouth.global_position)*clampf(action_amount,0.0,1.0)
 
 ## Reaches a body arm to where a viewmodel hand is, with the hand bone aimed along its fingers.
-func follow_view_hand(hand: FPHand, pivot: Node3D, index: int, side: float) -> void:
-	if not pivot.is_visible_in_tree():
+func follow_view_hand(hand: FPHand, pivot: Node3D, index: int, side: float, delta: float) -> void:
+	var holding := view_model.active and pivot.is_visible_in_tree()
+	if not holding and not last_view_grip.has(hand):
 		return
 	var skeleton: Skeleton3D = dj_rig.skeleton
 	var arm := dj_rig.arms[index]
+	var blend := move_toward(float(view_hand_blend.get(hand, 0.0)), float(holding), delta / HAND_BLEND_SECONDS)
+	if not holding and blend <= 0.0:
+		view_hand_blend.erase(hand)
+		last_view_grip.erase(hand)
+		return
+	view_hand_blend[hand] = blend
+	var grip: Transform3D
+	if holding:
+		grip = skeleton.global_transform.affine_inverse() * view_grip_target(hand, pivot)
+		last_view_grip[hand] = grip
+	else:
+		grip = last_view_grip[hand]
+	var weight := smoothstep(0.0, 1.0, blend)
+	var idle := skeleton.get_bone_global_pose(arm.z)
+	var elbow_pole := Vector3(.72 * side, -1, -.28).normalized()
+	if smoking_motion and hand == view_model.left:
+		# Bring the lighter up in front of the chest with the elbow out.
+		elbow_pole = Vector3(side, -.55, .35).normalized()
+	if weight < 1.0:
+		var shoulder := skeleton.get_bone_global_pose(arm.x).origin
+		var elbow := skeleton.get_bone_global_pose(arm.y).origin
+		var idle_pole := (elbow - shoulder).slide((idle.origin - shoulder).normalized()).normalized()
+		elbow_pole = idle_pole.lerp(elbow_pole, weight)
+	dj_rig.point_arm(arm, idle.origin.lerp(grip.origin, weight), elbow_pole)
+	var current := skeleton.get_bone_global_pose(arm.z).basis.orthonormalized()
+	var turn := Quaternion(current.y, -grip.basis.z.normalized())
+	dj_rig.set_joint_rotation(arm.z, Basis(Quaternion.IDENTITY.slerp(turn, weight)) * current)
+	if holding:
+		pose_reflected_hand(hand, arm.z, (skeleton.global_basis * grip.basis).orthonormalized())
+
+func view_grip_target(hand: FPHand, pivot: Node3D) -> Transform3D:
 	var wrist := view_to_body(hand.global_position)
 	var grip_basis := hand.global_basis.orthonormalized()
 	if smoking_motion:
 		var socket := dj_mouth.global_transform.orthonormalized()
 		var grip_position := socket.inverse() * wrist
+		# Keep the cupping hand clear of the face. At filter contact the
+		# authored grip itself determines how far the right wrist sits out.
+		var near_face := (1.0-smoothstep(.115,.245,absf(grip_position.x))) * (1.0-smoothstep(.065,.15,absf(grip_position.y)))
+		grip_position.z = lerpf(grip_position.z,minf(grip_position.z,-.042),near_face)
 		if hand == view_model.right:
 			var filter_in_hand := hand.to_local(pivot.to_global(PartyConsumables.CIG_IN_HAND))
 			var view_filter := hand.to_global(filter_in_hand)
@@ -455,18 +505,8 @@ func follow_view_hand(hand: FPHand, pivot: Node3D, index: int, side: float) -> v
 			grip_basis = grip_basis.slerp(socket.basis * socket_grip, contact)
 			var contact_wrist := item_basis * PartyConsumables.FILTER_SEAT - socket_grip * filter_in_hand
 			grip_position = grip_position.lerp(contact_wrist, contact)
-		# Reserve space in front of the lips for the fingers, including the cupping hand.
-		var near_face := (1.0-smoothstep(.115,.245,absf(grip_position.x))) * (1.0-smoothstep(.065,.15,absf(grip_position.y)))
-		grip_position.z = lerpf(grip_position.z,minf(grip_position.z,-.042),near_face)
 		wrist = socket * grip_position
-	if hand == view_model.right:
-		reflected_grip_basis = grip_basis
-	dj_rig.point_arm(arm,skeleton.to_local(wrist),Vector3(.72*side,-1,-.28))
-	# Fingers run along -Z of the hand; the hand bone runs along its own +Y.
-	var fingers := -grip_basis.z.normalized()
-	var want := (skeleton.global_basis.orthonormalized().inverse()*fingers).normalized()
-	var current := skeleton.get_bone_global_pose(arm.z).basis.orthonormalized()
-	dj_rig.set_joint_rotation(arm.z,Basis(Quaternion(current.y.normalized(),want))*current)
+	return Transform3D(grip_basis, wrist)
 
 func vomit() -> void:
 	if vomiting or collapsed or intoxication<.65 or nausea_cooldown>0:

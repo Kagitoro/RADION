@@ -183,6 +183,30 @@ func shape(body: StaticBody3D, at: Vector3, size: Vector3) -> void:
 	body.add_child(collider)
 	collider.position = at
 
+func fit_bathroom_door(frame: Node3D, row: Dictionary) -> void:
+	var door := frame.get_node_or_null("BathroomDoor") as Node3D
+	if door == null:
+		if bool(row.deleted):
+			return
+		door = preload("res://assets/map_door.tscn").instantiate()
+		door.name = "BathroomDoor"
+		door.set_meta("radion_object_id", "object:house/bath/entry-" + str(row.id))
+		door.set("swing_degrees", -90.0)
+		var panel := door.get_node("Leaf/Panel") as MeshInstance3D
+		panel.material_override = door_finish
+		var body := door.get_node("Leaf") as AnimatableBody3D
+		body.sync_to_physics = false
+		for side in [-1, 1]:
+			box(body, Vector3(.75, .97, side * .051), Vector3(.045,.12,.042), brass)
+			box(body, Vector3(.716,.98,side * .082), Vector3(.11,.023,.035), brass)
+		frame.add_child(door)
+	var width_m := float(row.w) - .11
+	door.position = Vector3(-width_m * .5, .012, 0) / frame.scale
+	door.scale = Vector3.ONE / frame.scale
+	var leaf := door.get_node("Leaf") as AnimatableBody3D
+	leaf.scale = Vector3(width_m / .85, (float(row.h) - .075) / 2.05, 1)
+	leaf.collision_layer = 1 if frame.is_visible_in_tree() else 0
+
 func clear_wall(id: String) -> void:
 	if wall_meshes.has(id):
 		wall_meshes[id].free()
@@ -370,6 +394,7 @@ func prepare_room_windows() -> void:
 				"x":anchor.x,"y":anchor.y,"z":anchor.z,"r":rad_to_deg(angle),"sill":anchor.y,
 				"w":span,"h":height,"d":.09,"dimensions":[span,height,.09]},true)
 			home.data.templates[key] = row.duplicate(true)
+			row.deleted = entry[0] == "bath"
 			var id := insert(row,"window-"+str(entry[0]))
 			if not id.is_empty():
 				home.originals[id] = row.duplicate(true)

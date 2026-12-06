@@ -432,9 +432,13 @@ func click_controller() -> bool:
 func aimed_map_door() -> Node3D:
 	var camera := home.player.camera
 	var eye := camera.global_position
-	var query := PhysicsRayQueryParameters3D.create(eye, eye - camera.global_basis.z * 2.2, 1, [home.player.get_rid()])
+	var query := PhysicsRayQueryParameters3D.create(eye, eye - camera.global_basis.z * 2.2, 1 | 256, [home.player.get_rid()])
+	query.collide_with_areas = true
 	var hit := home.get_world_3d().direct_space_state.intersect_ray(query)
-	var leaf := hit.get("collider") as AnimatableBody3D
+	var collider := hit.get("collider") as CollisionObject3D
+	if collider != null and collider.has_meta("interaction_door"):
+		return collider.get_node_or_null(collider.get_meta("interaction_door")) as Node3D
+	var leaf := collider as AnimatableBody3D
 	if leaf == null:
 		return null
 	var door := leaf.get_parent() as Node3D

@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://assets/house/bath_mat.gdshader" id="1"]
+
+[sub_resource type="ShaderMaterial" id="WovenCotton"]
+shader = ExtResource("1")
+
+[node name="BathMat" type="Node3D"]
+
+[node name="BoundCotton" type="CSGPolygon3D" parent="."]
+position = Vector3(0, 0.040, 0)
+rotation = Vector3(-1.5707963, 0, 0)
+polygon = PackedVector2Array(-0.463, -0.27, 0.463, -0.27, 0.492, -0.257, 0.505, -0.228, 0.505, 0.228, 0.492, 0.257, 0.463, 0.27, -0.463, 0.27, -0.492, 0.257, -0.505, 0.228, -0.505, -0.228, -0.492, -0.257)
+depth = 0.04
+material = SubResource("WovenCotton")

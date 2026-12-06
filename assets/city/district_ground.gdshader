@@ -20,8 +20,8 @@ void fragment() {
 	}
 	float avenue = min(abs(p.x+18.8),abs(p.x+55.3));
 	float cross_street = min(abs(p.y+20.7),abs(p.y-21.3));
-	bool vertical = avenue < 3.2 && abs(p.y+1.0)<27.5;
-	bool horizontal = cross_street < 3.2 && p.x > -58.5 && p.x < -15.6;
+	bool vertical = (abs(p.x+55.3)<3.65 || abs(p.x+18.8)<3.2) && abs(p.y+1.0)<27.5;
+	bool horizontal = cross_street < 3.65 && p.x > -58.95 && p.x < -15.6;
 	bool parking = p.x > -47.2 && p.x < -31.2 && abs(p.y-14.6) < 2.7;
 	vec3 pavement = texture(pavers,p*.44).rgb*vec3(.65,.65,.72);
 	vec3 tarmac = texture(asphalt,p*.26).rgb*vec3(.60,.65,.73);

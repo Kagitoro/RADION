@@ -1,0 +1,304 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/house/sliding_shower_door.gd" id="slider"]
+
+[sub_resource type="StandardMaterial3D" id="porcelain"]
+albedo_color = Color(0.90,0.84,0.71, 1)
+roughness = 0.42
+
+[sub_resource type="StandardMaterial3D" id="charcoal"]
+albedo_color = Color(0.14,0.15,0.15, 1)
+roughness = 0.56
+
+[sub_resource type="StandardMaterial3D" id="dark"]
+albedo_color = Color(0.08,0.09,0.09, 1)
+roughness = 0.78
+
+[sub_resource type="StandardMaterial3D" id="glass"]
+albedo_color = Color(0.80,0.86,0.83, 0.095)
+roughness = 0.15
+transparency = 1
+cull_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="enamel"]
+albedo_color = Color(0.28,0.29,0.27, 1)
+roughness = 0.35
+
+[sub_resource type="StandardMaterial3D" id="edge"]
+albedo_color = Color(0.27,0.17,0.11, 1)
+roughness = 0.74
+
+[sub_resource type="StandardMaterial3D" id="linen"]
+albedo_color = Color(0.83,0.71,0.55, 1)
+roughness = 0.97
+
+[sub_resource type="StandardMaterial3D" id="olive"]
+albedo_color = Color(0.38,0.43,0.30, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="Mesh0"]
+material = SubResource("porcelain")
+size = Vector3(1.72, 0.018, 1.02)
+
+[sub_resource type="BoxMesh" id="Mesh1"]
+material = SubResource("linen")
+size = Vector3(0.62, 2.09, 0.05)
+
+[sub_resource type="BoxMesh" id="Mesh2"]
+material = SubResource("dark")
+size = Vector3(0.60, 0.004, 0.003)
+
+[sub_resource type="BoxMesh" id="Mesh3"]
+material = SubResource("glass")
+size = Vector3(0.015, 1.99, 0.93)
+
+[sub_resource type="BoxMesh" id="Mesh4"]
+material = SubResource("glass")
+size = Vector3(0.84, 1.99, 0.014)
+
+[sub_resource type="BoxMesh" id="Mesh5"]
+material = SubResource("charcoal")
+size = Vector3(0.025, 2.03, 0.025)
+
+[sub_resource type="BoxMesh" id="Mesh6"]
+material = SubResource("charcoal")
+size = Vector3(0.026, 0.025, 0.97)
+
+[sub_resource type="BoxMesh" id="Mesh7"]
+material = SubResource("charcoal")
+size = Vector3(1.69, 0.028, 0.064)
+
+[sub_resource type="BoxMesh" id="Mesh8"]
+material = SubResource("enamel")
+size = Vector3(0.028, 1.04, 0.032)
+
+[sub_resource type="BoxMesh" id="Mesh9"]
+material = SubResource("enamel")
+size = Vector3(0.027, 0.026, 0.23)
+
+[sub_resource type="CylinderMesh" id="Mesh10"]
+material = SubResource("charcoal")
+top_radius = 0.105
+bottom_radius = 0.11
+height = 0.03
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh11"]
+material = SubResource("enamel")
+top_radius = 0.055
+bottom_radius = 0.055
+height = 0.055
+radial_segments = 12
+rings = 1
+
+[sub_resource type="BoxMesh" id="Mesh12"]
+material = SubResource("edge")
+size = Vector3(0.32, 0.028, 0.15)
+
+[sub_resource type="CylinderMesh" id="Mesh13"]
+material = SubResource("linen")
+top_radius = 0.036
+bottom_radius = 0.039
+height = 0.15
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh14"]
+material = SubResource("charcoal")
+top_radius = 0.022
+bottom_radius = 0.022
+height = 0.03
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh15"]
+material = SubResource("olive")
+top_radius = 0.036
+bottom_radius = 0.039
+height = 0.15
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh16"]
+material = SubResource("charcoal")
+top_radius = 0.042
+bottom_radius = 0.042
+height = 0.004
+radial_segments = 12
+rings = 1
+
+[sub_resource type="BoxMesh" id="DoorPane"]
+material = SubResource("glass")
+size = Vector3(0.84, 1.99, 0.022)
+
+[sub_resource type="BoxShape3D" id="DoorShape"]
+size = Vector3(0.84, 1.99, 0.035)
+
+[sub_resource type="BoxMesh" id="Rail"]
+material = SubResource("charcoal")
+size = Vector3(0.84, 0.022, 0.025)
+
+[sub_resource type="BoxMesh" id="Grip"]
+material = SubResource("enamel")
+size = Vector3(0.032, 0.19, 0.098)
+
+[sub_resource type="BoxShape3D" id="PullShape"]
+size = Vector3(0.038, 0.20, 0.10)
+
+[sub_resource type="BoxMesh" id="Roller"]
+material = SubResource("enamel")
+size = Vector3(0.064, 0.085, 0.038)
+
+[sub_resource type="BoxShape3D" id="CabinAimBounds"]
+size = Vector3(1.72, 2.08, 1.02)
+
+[node name="WalkInShower" type="Node3D"]
+
+[node name="CabinAim" type="Area3D" parent="."]
+collision_layer = 256
+collision_mask = 0
+monitoring = false
+monitorable = false
+metadata/interaction_door = NodePath("../ShowerDoor")
+
+[node name="Bounds" type="CollisionShape3D" parent="CabinAim"]
+position = Vector3(0, 1.04, 0)
+shape = SubResource("CabinAimBounds")
+
+[node name="Tray" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.009, 0)
+mesh = SubResource("Mesh0")
+
+[node name="BackPanel" type="MeshInstance3D" parent="."]
+position = Vector3(-0.13, 1.07, 0.48)
+mesh = SubResource("Mesh1")
+
+[node name="PanelJoint0" type="MeshInstance3D" parent="."]
+position = Vector3(-0.13, 0.4, 0.453)
+mesh = SubResource("Mesh2")
+
+[node name="PanelJoint1" type="MeshInstance3D" parent="."]
+position = Vector3(-0.13, 0.8300000000000001, 0.453)
+mesh = SubResource("Mesh2")
+
+[node name="PanelJoint2" type="MeshInstance3D" parent="."]
+position = Vector3(-0.13, 1.26, 0.453)
+mesh = SubResource("Mesh2")
+
+[node name="PanelJoint3" type="MeshInstance3D" parent="."]
+position = Vector3(-0.13, 1.69, 0.453)
+mesh = SubResource("Mesh2")
+
+[node name="GlassSide" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+position = Vector3(-0.835, 1.021, 0)
+mesh = SubResource("Mesh3")
+
+[node name="ReturnGlass" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+position = Vector3(-0.415, 1.021, -0.46)
+mesh = SubResource("Mesh4")
+
+[node name="Frame0" type="MeshInstance3D" parent="."]
+position = Vector3(-0.845, 1.04, 0.46)
+mesh = SubResource("Mesh5")
+
+[node name="Frame1" type="MeshInstance3D" parent="."]
+position = Vector3(-0.845, 1.04, -0.47)
+mesh = SubResource("Mesh5")
+
+[node name="Frame2" type="MeshInstance3D" parent="."]
+position = Vector3(0.004, 1.04, -0.47)
+mesh = SubResource("Mesh5")
+
+[node name="Cap" type="MeshInstance3D" parent="."]
+position = Vector3(-0.845, 2.05, 0)
+mesh = SubResource("Mesh6")
+
+[node name="SlidingTrack" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.035, -0.477)
+mesh = SubResource("Mesh7")
+
+[node name="Rail" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.47, 0.418)
+mesh = SubResource("Mesh8")
+
+[node name="Arm" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.99, 0.32)
+mesh = SubResource("Mesh9")
+
+[node name="RainHead" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.96, 0.215)
+mesh = SubResource("Mesh10")
+
+[node name="Mixer" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.99, 0.412)
+rotation = Vector3(1.57, 0, 0)
+mesh = SubResource("Mesh11")
+
+[node name="Shelf" type="MeshInstance3D" parent="."]
+position = Vector3(-0.23, 1.16, 0.37)
+mesh = SubResource("Mesh12")
+
+[node name="Bottle0" type="MeshInstance3D" parent="."]
+position = Vector3(-0.30, 1.25, 0.36)
+mesh = SubResource("Mesh13")
+
+[node name="Cap0" type="MeshInstance3D" parent="."]
+position = Vector3(-0.30, 1.34, 0.36)
+mesh = SubResource("Mesh14")
+
+[node name="Bottle1" type="MeshInstance3D" parent="."]
+position = Vector3(-0.19, 1.25, 0.36)
+mesh = SubResource("Mesh15")
+
+[node name="Cap1" type="MeshInstance3D" parent="."]
+position = Vector3(-0.19, 1.34, 0.36)
+mesh = SubResource("Mesh14")
+
+[node name="Drain" type="MeshInstance3D" parent="."]
+position = Vector3(0.19, 0.020, 0.27)
+mesh = SubResource("Mesh16")
+
+[node name="ShowerDoor" type="Node3D" parent="." groups=["map_doors"]]
+position = Vector3(0, 0.024, -0.425)
+script = ExtResource("slider")
+
+metadata/radion_object_id = "object:house/bath/shower-door"
+
+[node name="Leaf" type="AnimatableBody3D" parent="ShowerDoor"]
+collision_mask = 0
+sync_to_physics = false
+
+[node name="Pane" type="MeshInstance3D" parent="ShowerDoor/Leaf"]
+position = Vector3(0.42, 0.995, 0)
+cast_shadow = 0
+mesh = SubResource("DoorPane")
+
+[node name="TopTrim" type="MeshInstance3D" parent="ShowerDoor/Leaf"]
+position = Vector3(0.42, 1.99, 0)
+mesh = SubResource("Rail")
+
+[node name="LeftRoller" type="MeshInstance3D" parent="ShowerDoor/Leaf"]
+position = Vector3(0.055, 1.984, 0)
+mesh = SubResource("Roller")
+
+[node name="RightRoller" type="MeshInstance3D" parent="ShowerDoor/Leaf"]
+position = Vector3(0.785, 1.984, 0)
+mesh = SubResource("Roller")
+
+[node name="Grip" type="MeshInstance3D" parent="ShowerDoor/Leaf"]
+position = Vector3(0.809, 1.01, 0)
+mesh = SubResource("Grip")
+
+[node name="Collision" type="CollisionShape3D" parent="ShowerDoor/Leaf"]
+position = Vector3(0.42, 0.995, 0)
+shape = SubResource("DoorShape")
+
+[node name="PullCollision" type="CollisionShape3D" parent="ShowerDoor/Leaf"]
+position = Vector3(0.809, 1.01, 0)
+shape = SubResource("PullShape")
+
+[node name="StandingPoint" type="Marker3D" parent="."]
+position = Vector3(0, 0.018, 0.05)

@@ -1,0 +1,111 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="charcoal"]
+albedo_color = Color(0.14,0.15,0.15, 1)
+roughness = 0.56
+
+[sub_resource type="StandardMaterial3D" id="oak"]
+albedo_color = Color(0.47,0.29,0.16, 1)
+roughness = 0.74
+
+[sub_resource type="StandardMaterial3D" id="edge"]
+albedo_color = Color(0.27,0.17,0.11, 1)
+roughness = 0.74
+
+[sub_resource type="StandardMaterial3D" id="brass"]
+albedo_color = Color(0.60,0.43,0.24, 1)
+roughness = 0.35
+
+[sub_resource type="StandardMaterial3D" id="olive"]
+albedo_color = Color(0.38,0.43,0.30, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="linen"]
+albedo_color = Color(0.83,0.71,0.55, 1)
+roughness = 0.97
+
+[sub_resource type="BoxMesh" id="Mesh0"]
+material = SubResource("charcoal")
+size = Vector3(0.43, 0.14, 0.31)
+
+[sub_resource type="BoxMesh" id="Mesh1"]
+material = SubResource("oak")
+size = Vector3(0.51, 1.72, 0.37)
+
+[sub_resource type="BoxMesh" id="Mesh2"]
+material = SubResource("edge")
+size = Vector3(0.477, 0.9, 0.023)
+
+[sub_resource type="BoxMesh" id="Mesh3"]
+material = SubResource("brass")
+size = Vector3(0.014, 0.13, 0.025)
+
+[sub_resource type="BoxMesh" id="Mesh4"]
+material = SubResource("charcoal")
+size = Vector3(0.46, 0.68, 0.013)
+
+[sub_resource type="BoxMesh" id="Mesh5"]
+material = SubResource("oak")
+size = Vector3(0.49, 0.028, 0.15)
+
+[sub_resource type="BoxMesh" id="Mesh6"]
+material = SubResource("olive")
+size = Vector3(0.33, 0.05, 0.125)
+
+[sub_resource type="BoxMesh" id="Mesh7"]
+material = SubResource("olive")
+size = Vector3(0.31, 0.05, 0.125)
+
+[sub_resource type="BoxMesh" id="Mesh8"]
+material = SubResource("linen")
+size = Vector3(0.33, 0.05, 0.125)
+
+[sub_resource type="BoxMesh" id="Mesh9"]
+material = SubResource("linen")
+size = Vector3(0.31, 0.05, 0.125)
+
+[node name="LinenCabinet" type="Node3D"]
+
+[node name="Foot" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.07, 0)
+mesh = SubResource("Mesh0")
+
+[node name="Carcass" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.99, 0)
+mesh = SubResource("Mesh1")
+
+[node name="Door" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.62, 0.19)
+mesh = SubResource("Mesh2")
+
+[node name="Pull" type="MeshInstance3D" parent="."]
+position = Vector3(0.178, 0.75, 0.216)
+mesh = SubResource("Mesh3")
+
+[node name="Back" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.44, 0.192)
+mesh = SubResource("Mesh4")
+
+[node name="Shelf0" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.11, 0.25)
+mesh = SubResource("Mesh5")
+
+[node name="Fold00" type="MeshInstance3D" parent="."]
+position = Vector3(-0.02, 1.155, 0.247)
+mesh = SubResource("Mesh6")
+
+[node name="Fold01" type="MeshInstance3D" parent="."]
+position = Vector3(-0.02, 1.21, 0.247)
+mesh = SubResource("Mesh7")
+
+[node name="Shelf1" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.4700000000000002, 0.25)
+mesh = SubResource("Mesh5")
+
+[node name="Fold10" type="MeshInstance3D" parent="."]
+position = Vector3(-0.02, 1.5150000000000001, 0.247)
+mesh = SubResource("Mesh8")
+
+[node name="Fold11" type="MeshInstance3D" parent="."]
+position = Vector3(-0.02, 1.57, 0.247)
+mesh = SubResource("Mesh9")

@@ -264,7 +264,7 @@ func build_photo_controls() -> void:
 	station.cross_slider.value_changed.connect(func(value):
 		station.engage()
 		station.crossfade = value
-		station.apply_mix()
+		station.apply_mix(true)
 	)
 	var echo_button := photo_button(Vector2(742,806),Vector2(35,35),tr("Beat FX · вкл. / выкл."),station.toggle_echo,true)
 	echo_button.toggle_mode = true
@@ -281,9 +281,10 @@ func build_photo_controls() -> void:
 
 func build_photo_deck(index: int) -> void:
 	var shift := Vector2(776*index,0)
-	var jog := photo_dial(Vector2(214,537)+shift,350,tr("Jog · перемотка"),func(amount): station.seek(index,station.deck_position(index)+amount*2.4),true)
+	var jog := photo_dial(Vector2(214,537)+shift,350,tr("Jog · перемотка"),func(amount): station.jog(index, amount * 2.4),true)
 	jog.rotation = 0
 	var tempo := photo_slider(Vector2(363,784)+shift,Vector2(57,177),true,-1,1,0)
+	tempo.step = .0001
 	tempo.set_meta("hardware_hint", "TEMPO ±10%")
 	tempo.value_changed.connect(func(value): station.party.music[index].pitch_scale = 1-value*.10)
 	station.tempo_faders.append(tempo)

@@ -56,7 +56,10 @@ func silhouette(unpacked: bool) -> Node3D:
 	for node in copy.find_children("*", "", true, false):
 		if node is Light3D or node is SubViewport or node is AudioStreamPlayer3D or node is CollisionObject3D or node is Camera3D:
 			node.free()
-	return copy
+	var support := Node3D.new()
+	support.add_child(copy)
+	copy.transform = Transform3D(Basis.IDENTITY, Vector3.UP * lift)
+	return support
 
 func can_pack() -> bool:
 	if party.active or party.starting:

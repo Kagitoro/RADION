@@ -40,6 +40,7 @@ materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
 _subresources={}
+lowpoly/fit_dj_jacket=true
 lowpoly/flat=false
 lowpoly/detail=1.0
 lowpoly/max_error=0.05

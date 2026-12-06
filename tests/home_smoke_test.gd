@@ -24,8 +24,10 @@ func run(errors: Array[String]) -> void:
 	if home.records.size() < 180 or home.inventory.size() < 35 or home.catalog.size() < 10:
 		errors.append("Неполная сцена или библиотека")
 	check_house_lights(errors)
+	await check_indoor_jump(errors)
 	await check_district_contract(errors)
 	await check_residential_connection(errors)
+	check_backyard(errors)
 	check_district_persistence(errors)
 	var stove := ""
 	for id in home.originals:
@@ -107,6 +109,45 @@ func run(errors: Array[String]) -> void:
 	await check_floor_plan(errors)
 	check_inventory(errors)
 	check_input_actions(errors)
+
+func check_indoor_jump(errors: Array[String]) -> void:
+	var player := home.player
+	var camera := player.camera
+	var eye := camera.global_position
+	var target := eye - camera.global_basis.z
+	var was_paused := player.paused
+	player.paused = false
+	home.go_room("hall")
+	for frame in range(8):
+		await home.get_tree().physics_frame
+	var start := camera.global_position.y
+	var highest := start
+	Input.action_press("jump")
+	for frame in range(4):
+		await home.get_tree().physics_frame
+	Input.action_release("jump")
+	for frame in range(42):
+		await home.get_tree().physics_frame
+		highest = maxf(highest, camera.global_position.y)
+	var ceiling: MeshInstance3D = home.scene_finish.ceilings["base-39"]
+	var underside := ceiling.global_position.y - (ceiling.mesh as BoxMesh).size.y*.5
+	if highest - start < .4 or highest + camera.near >= underside:
+		errors.append("Прыжок в коридоре: камера не осталась под потолком")
+	print("INDOOR_JUMP eye=%.3f apex=%.3f ceiling=%.3f" % [start,highest,underside])
+	player.move_to(eye,target)
+	player.paused = was_paused
+
+func check_backyard(errors: Array[String]) -> void:
+	var world := home.night_world
+	var yard := world.backyard
+	var space := home.get_world_3d().direct_space_state
+	for local in [Vector3(-yard.passage.size.x+.2, 0, 1.35), Vector3(-.02, 0, 1.35),
+			Vector3(.02, 0, 1.35), Vector3(8, 0, 8)]:
+		var at := yard.to_global(local)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP,at-Vector3.UP,1))
+		if hit.is_empty() or hit.collider != yard.solids or not world.outside(at) or world.district_registry.district_at(at) != world.HOUSE or not home.rooms.floor_below(Vector2(at.x,at.z)):
+			errors.append("HOUSE: потерян грунт или адрес заднего двора у %s" % local)
+			return
 
 func check_district_contract(errors: Array[String]) -> void:
 	var registry = home.night_world.district_registry

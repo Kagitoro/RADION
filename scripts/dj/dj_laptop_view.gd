@@ -23,6 +23,12 @@ func build_track_display(parent: HBoxContainer, index: int) -> void:
 	screen_header.add_child(title)
 	screen_header.add_child(UIKit.label(station.DECK_NAMES[index],14))
 	station.deck_labels.append(title)
+	var state := UIKit.label("", 13)
+	screen.add_child(state)
+	station.deck_status.append(state)
+	var monitor_button := UIKit.button(tr("Cue L/R"), station.toggle_monitor.bind(index))
+	monitor_button.tooltip_text = tr("Раздельный выход: зал слева, предпрослушивание справа. Повторное нажатие выключает Cue.")
+	screen_header.add_child(monitor_button)
 	var scope := DeckScope.new()
 	station.scopes.append(scope)
 	screen.add_child(scope)
@@ -37,9 +43,14 @@ func build_track_display(parent: HBoxContainer, index: int) -> void:
 	var bpm := SpinBox.new()
 	bpm.min_value = 40
 	bpm.max_value = 250
+	bpm.step = .01
 	bpm.value = 124
 	bpm.suffix = "BPM"
+	bpm.hide()
 	station.bpm_fields.append(bpm)
+	bpm.value_changed.connect(func(_value):
+		station.bpm_origins[index] = "manual"
+	)
 	screen.add_child(bpm)
 
 func build_laptop_display() -> void:

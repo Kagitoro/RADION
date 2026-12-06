@@ -1,0 +1,13 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ROUTE_TRACE cruise=5.12455827533164 dialogue=21 duration=13.5699998950958
+ROUTE_TRACE frame=0 line=0 at=(-56.9, 0.0, -207.9991) distance=0.00177777777778 speed=0.05333333333333
+ROUTE_TRACE frame=300 line=0 at=(-56.90001, 0.0, -164.7049) distance=43.2951482147664 speed=5.12455827533164
+ROUTE_TRACE frame=600 line=2 at=(-56.9, 0.0, -113.4593) distance=94.5407309680818 speed=5.12455827533164
+ROUTE_TRACE frame=900 line=4 at=(-56.9, 0.0, -62.21363) distance=145.786313721398 speed=5.12455827533164
+ROUTE_TRACE frame=1200 line=4 at=(-49.78402, 0.0, -22.0) distance=190.971201602319 speed=3.0
+ROUTE_TRACE frame=1500 line=6 at=(-22.64669, 0.0, -22.0) distance=218.108534935651 speed=3.0
+ROUTE_TRACE frame=1800 line=7 at=(-11.55, 0.0, -2.127915) distance=246.931809455228 speed=1.2958017742455
+ROUTE_ARRIVED at=(-11.55, 0.0, -1.5) elapsed=60.8333333333333 paused=0.03333333333333 max_step=0.17091369628906
+WARNING: 14 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

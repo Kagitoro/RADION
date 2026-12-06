@@ -7,6 +7,20 @@ const FACE_HEIGHT := .041
 const OVERHEAD_DISTANCE := 0.43
 const CHANNELS := 2
 const HOT_CUES := 8
+# IDs in network snapshots. Keep this order stable, and append new tracks.
+const BUNDLE_BASE := 100
+const BUNDLED := [
+	{"title": "Move Your Body", "bpm": 121.98, "first": .038, "length": 215.406,
+		"artist": "Hotham", "license": "CC BY 4.0",
+		"source": "https://freemusicarchive.org/music/hotham/single/move-your-body-dance-house/"},
+	{"title": "DJ Dance", "bpm": 128.18, "first": .024, "length": 168.750,
+		"artist": "Play House", "license": "CC0 1.0",
+		"source": "https://freemusicarchive.org/music/play-house/single/dj-dance/"},
+	{"title": "Club Seamus", "bpm": 112.0, "first": .106, "length": 145.789,
+		"artist": "Kevin MacLeod (incompetech.com)", "license": "CC BY 4.0",
+		"source": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1800012"},
+]
+const AUDIBLE_WEIGHT := .012
 
 const LAPTOP_PANEL := preload("res://ui/dj/laptop_panel.tscn")
 
@@ -27,6 +41,18 @@ var deck_labels: Array[Label] = []
 var positions: Array[HSlider] = []
 var titles := ["",""]
 var sources := [-1,-1]
+var track_keys := ["", ""]
+var bpm_origins := ["", ""]
+var beat_offsets := [0.0, 0.0]
+var deck_status: Array[Label] = []
+var controller_message := ""
+var controller_message_until := 0
+var monitor := AudioStreamPlayer.new()
+var monitor_deck := -1
+var monitor_pan := AudioEffectPanner.new()
+var monitor_pan_slot := -1
+var monitor_gain_slot := -1
+var mix_tween: Tween
 var cues := [0.0,0.0]
 var loop_starts := [-1.0,-1.0]
 var loop_ends := [0.0,0.0]
@@ -132,6 +158,28 @@ func setup() -> void:
 	get_viewport().size_changed.connect(refresh_controller_framing)
 	laptop_view_builder.build_laptop_display()
 	build_sampler()
+	var cue_bus := AudioServer.get_bus_index("DJ Cue")
+	if cue_bus < 0:
+		AudioServer.add_bus()
+		cue_bus = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(cue_bus, "DJ Cue")
+		var right := AudioEffectPanner.new()
+		right.pan = 1.0
+		AudioServer.add_bus_effect(cue_bus, right)
+	monitor.bus = "DJ Cue"
+	monitor.volume_db = -25.0
+	add_child(monitor)
+	# Panner folds both input channels into the selected side at full pan.
+	# Average the two channels to keep split monitoring from boosting the room.
+	var split_gain := AudioEffectAmplify.new()
+	split_gain.volume_db = -6.0206
+	monitor_gain_slot = AudioServer.get_bus_effect_count(party.music_bus)
+	AudioServer.add_bus_effect(party.music_bus, split_gain)
+	AudioServer.set_bus_effect_enabled(party.music_bus, monitor_gain_slot, false)
+	monitor_pan.pan = -1.0
+	monitor_pan_slot = AudioServer.get_bus_effect_count(party.music_bus)
+	AudioServer.add_bus_effect(party.music_bus, monitor_pan)
+	AudioServer.set_bus_effect_enabled(party.music_bus, monitor_pan_slot, false)
 	music_library.load_folder_setting()
 
 func build_panel() -> void:
@@ -303,22 +351,43 @@ func finish_loop(index: int) -> void:
 	loop_ends[index] = end
 	seek(index,loop_starts[index])
 
+func beat_phase(index: int, position: float) -> float:
+	return fposmod((position - beat_offsets[index]) * bpm_fields[index].value / 60.0, 1.0)
+
 func sync_deck(index: int) -> void:
-	var other := 1-index
-	if not party.music[index].playing or not party.music[other].playing:
+	var other := 1 - index
+	var player := party.music[index]
+	var reference := party.music[other]
+	if not player.playing or player.stream_paused or not reference.playing or reference.stream_paused:
+		show_feedback(tr("Sync · запусти обе деки"))
 		return
 	var own_bpm := bpm_fields[index].value
-	var other_bpm: float = bpm_fields[other].value*party.music[other].pitch_scale
-	tempo_faders[index].value = clampf((1-other_bpm/own_bpm)*10,-1,1)
-	var beat_length := 60.0/own_bpm
-	var other_phase := fposmod(deck_position(other)*bpm_fields[other].value/60.0,1.0)
+	var reference_bpm := bpm_fields[other].value * reference.pitch_scale
+	var speed := reference_bpm / own_bpm
+	if speed < .9 or speed > 1.1:
+		show_feedback(tr("Sync · разница темпа вне ±10%% (%+.1f%%)") % ((speed - 1.0) * 100.0))
+		return
+	# Align to the nearest matching beat. Avoid seeking outside the track.
 	var position := deck_position(index)
-	seek(index,floorf(position/beat_length)*beat_length+other_phase*beat_length)
+	var beat_length := 60.0 / own_bpm
+	var phase_error := fposmod(beat_phase(other, deck_position(other)) - beat_phase(index, position) + .5, 1.0) - .5
+	var target := position + phase_error * beat_length
+	if target < 0.0:
+		target += beat_length
+	elif target >= player.stream.get_length() - .02:
+		target -= beat_length
+	tempo_faders[index].value = (1.0 - speed) * 10.0
+	if absf(target - position) > .012:
+		seek(index, target)
+	var measured: bool = bpm_origins[index] == "verified" and bpm_origins[other] == "verified"
+	show_feedback((tr("Sync %s · %.1f BPM") if measured else tr("Sync %s · %.1f BPM · приблизительная сетка")) % [DECK_NAMES[index], reference_bpm])
 
-
-
-
-
+func show_feedback(message: String) -> void:
+	info.text = message
+	controller_message = message
+	controller_message_until = Time.get_ticks_msec() + 5000
+	if using_controller:
+		world_hint.text = message
 
 func route_deck(index: int, channel: int) -> void:
 	routing[index] = channel
@@ -327,6 +396,9 @@ func route_deck(index: int, channel: int) -> void:
 func open(show_files: bool) -> void:
 	controller_face.update_hover(null)
 	load_target = -1
+	if is_instance_valid(camera_motion):
+		camera_motion.kill()
+		transitioning = false
 	home.set_modal(true)
 	panel.visible = show_files
 	if show_files and using_controller:
@@ -345,8 +417,7 @@ func open(show_files: bool) -> void:
 		move_camera(destination, overhead_fov(), .48)
 	else:
 		controls_view.render_target_update_mode = SubViewport.UPDATE_ONCE
-		if music_library.files.is_empty() and not music_library.scanning:
-			music_library.scan_folder()
+		music_library.refresh_library()
 
 func open_deck_library(index: int) -> void:
 	open(true)
@@ -365,6 +436,7 @@ func refresh_controller_framing() -> void:
 		controller_face.update_hover(null)
 
 func close() -> void:
+	stop_monitor()
 	controller_face.update_hover(null)
 	panel.hide()
 	if using_controller:
@@ -410,71 +482,156 @@ func is_open() -> bool:
 
 
 
-func load_file(path: String, index: int, play_now: bool) -> bool:
-	if not FileAccess.file_exists(path):
-		return false
-	var stream: AudioStream
+static func bundle_path(index: int) -> String:
+	return "res://assets/party/%s.mp3" % BUNDLED[index].title
+
+static func bundle_index(source: int) -> int:
+	var index := source - BUNDLE_BASE
+	return index if index >= 0 and index < BUNDLED.size() else -1
+
+static func open_audio_file(path: String) -> AudioStream:
 	match path.get_extension().to_lower():
-		"mp3": stream = AudioStreamMP3.load_from_file(path)
-		"wav": stream = AudioStreamWAV.load_from_file(path)
-		"ogg": stream = AudioStreamOggVorbis.load_from_file(path)
-	if stream==null or stream.get_length()<=0:
+		"mp3": return AudioStreamMP3.load_from_file(path)
+		"wav": return AudioStreamWAV.load_from_file(path)
+		"ogg": return AudioStreamOggVorbis.load_from_file(path)
+	return null
+
+func deck_key(index: int) -> String:
+	if manual:
+		return track_keys[index]
+	if index == party.playing and party.music[index].stream != null:
+		var title: String = party.track_titles()[party.track]
+		for entry in range(BUNDLED.size()):
+			if BUNDLED[entry].title == title:
+				return bundle_path(entry)
+	return ""
+
+func deck_in_mix(index: int) -> bool:
+	var player := party.music[index]
+	if not player.playing or player.stream_paused:
 		return false
-	var source_bpm: float = stream.bpm if stream is AudioStreamMP3 or stream is AudioStreamOggVorbis else 0
-	if stream is AudioStreamWAV:
-		stream.loop_mode = AudioStreamWAV.LOOP_DISABLED
-	else:
-		stream.loop = false
-		stream.bpm = 0
-		stream.beat_count = 0
+	if not manual:
+		return player.volume_db > -42.0 or index == party.playing
+	var bus_db := AudioServer.get_bus_volume_db(deck_buses[routing[index]])
+	return mix_weights()[index] > AUDIBLE_WEIGHT or db_to_linear(bus_db) > AUDIBLE_WEIGHT
+
+func can_load(index: int) -> bool:
+	if not manual and is_instance_valid(party.fader) and party.fader.is_running() and party.music[0].playing and party.music[1].playing:
+		return false
+	return not deck_in_mix(index)
+
+func preparation_deck() -> int:
+	var other := 1 - audible_deck() if has_playback() else 0
+	if can_load(other):
+		return other
+	return 1 - other if can_load(1 - other) else -1
+
+func load_file(path: String, index: int, play_now: bool) -> bool:
+	if not can_load(index):
+		show_feedback(tr("Дека %s в миксе · убери её фейдером или поставь на паузу") % DECK_NAMES[index])
+		return false
+	var bundle := -1
+	for entry in range(BUNDLED.size()):
+		if path == bundle_path(entry):
+			bundle = entry
+			break
+	var stream: AudioStream
+	if bundle >= 0:
+		stream = load(bundle_path(bundle))
+	elif FileAccess.file_exists(path):
+		stream = open_audio_file(path)
+	if stream == null or stream.get_length() <= 0.0:
+		show_feedback(tr("Не удалось открыть %s") % path.get_file())
+		return false
+	var source_bpm: float = stream.bpm if stream is AudioStreamMP3 or stream is AudioStreamOggVorbis else 0.0
+	if bundle < 0:
+		if stream is AudioStreamWAV:
+			stream.loop_mode = AudioStreamWAV.LOOP_DISABLED
+		else:
+			stream.loop = false
+			stream.bpm = 0
+			stream.beat_count = 0
+	var first_load: bool = not has_playback() and titles[0].is_empty() and titles[1].is_empty()
 	engage()
-	var player: AudioStreamPlayer = party.music[index]
+	if monitor_deck == index:
+		stop_monitor()
+	var player := party.music[index]
 	player.stop()
 	player.stream = stream
-	tempo_faders[index].value = 0.0
+	tempo_faders[index].set_value_no_signal(0.0)
+	player.pitch_scale = 1.0
 	player.stream_paused = false
 	paused_decks[index] = false
 	titles[index] = path.get_file().get_basename()
-	sources[index] = -1
-	cues[index] = 0.0
+	track_keys[index] = path
+	sources[index] = BUNDLE_BASE + bundle if bundle >= 0 else -1
+	beat_offsets[index] = BUNDLED[bundle].first if bundle >= 0 else 0.0
+	cues[index] = beat_offsets[index]
 	loop_marks[index] = -1.0
 	cue_points[index].fill(-1.0)
 	loop_starts[index] = -1.0
-	bpm_fields[index].value = source_bpm if source_bpm>=40 else 124
-	if play_now:
-		player.play()
-		crossfade = -1.0 if index==0 else 1.0
+	var bpm: float = BUNDLED[bundle].bpm if bundle >= 0 else (source_bpm if source_bpm >= 40 else 124.0)
+	bpm_fields[index].set_value_no_signal(bpm)
+	bpm_origins[index] = "verified" if bundle >= 0 else "estimate"
+	if first_load:
+		crossfade = -1.0 if index == 0 else 1.0
 		cross_slider.set_value_no_signal(crossfade)
-		party.track_time = 0
-	apply_mix()
-	info.text = "%s · %s · %s" % [DECK_NAMES[index],titles[index],format_time(stream.get_length())]
-	if stream.get_length()<10:
-		info.text += tr(" · Короткий файл")
+		apply_mix()
+	if play_now:
+		player.play(cues[index])
+	show_feedback(tr("%s · %s загружен") % [DECK_NAMES[index], titles[index]])
 	return true
 
 func engage() -> void:
 	if manual:
 		return
+	var active_deck := party.playing
+	if party.music[1 - active_deck].playing and (
+			not party.music[active_deck].playing or party.music[1 - active_deck].volume_db > party.music[active_deck].volume_db):
+		active_deck = 1 - active_deck
+	var active := party.music[active_deck]
+	var phase_title: String = party.track_titles()[party.track]
+	var active_bpm: float = party.track_bpm()[party.track]
 	manual = true
 	if is_instance_valid(party.fader):
 		party.fader.kill()
 	for index in range(2):
-		if index==party.playing and party.music[index].playing:
-			titles[index] = party.track_titles()[party.track]
-			sources[index] = party.track
-			bpm_fields[index].value = party.track_bpm()[party.track]
+		if index == active_deck and active.playing:
+			titles[index] = phase_title if active_deck == party.playing else active.stream.resource_path.get_file().get_basename()
+			if titles[index].is_empty():
+				titles[index] = phase_title
+			sources[index] = party.track_titles().find(titles[index])
+			if sources[index] >= 0:
+				active_bpm = party.track_bpm()[sources[index]]
+			for entry in range(BUNDLED.size()):
+				if BUNDLED[entry].title == titles[index]:
+					track_keys[index] = bundle_path(entry)
+					active_bpm = BUNDLED[entry].bpm
+					beat_offsets[index] = BUNDLED[entry].first
+					bpm_origins[index] = "verified"
+					break
+			bpm_fields[index].set_value_no_signal(active_bpm)
+			if bpm_origins[index].is_empty():
+				bpm_origins[index] = "estimate"
 		else:
 			party.music[index].stop()
-	crossfade = -1.0 if party.playing==0 else 1.0
+			party.music[index].stream = null
+	crossfade = -1.0 if active_deck == 0 else 1.0
 	cross_slider.set_value_no_signal(crossfade)
 	apply_mix()
 
 func use_builtin() -> void:
 	manual = false
+	stop_monitor()
+	if is_instance_valid(mix_tween):
+		mix_tween.kill()
 	for bus in deck_buses:
-		AudioServer.set_bus_volume_db(bus,0.0)
+		AudioServer.set_bus_volume_db(bus, 0.0)
 	for index in range(2):
 		titles[index] = ""
+		track_keys[index] = ""
+		bpm_origins[index] = ""
+		beat_offsets[index] = 0.0
 		sources[index] = -1
 		cue_points[index].fill(-1.0)
 		loop_starts[index] = -1.0
@@ -482,6 +639,30 @@ func use_builtin() -> void:
 		paused_decks[index] = false
 		party.music[index].stream_paused = false
 		tempo_faders[index].value = 0.0
+
+func toggle_monitor(index: int) -> void:
+	if monitor_deck == index:
+		stop_monitor()
+		return
+	var player := party.music[index]
+	if player.stream == null:
+		show_feedback(tr("Cue L/R · сначала загрузи трек"))
+		return
+	monitor_deck = index
+	monitor.stream = player.stream
+	monitor.pitch_scale = player.pitch_scale
+	monitor.play(deck_position(index) if player.playing else cues[index])
+	AudioServer.set_bus_effect_enabled(party.music_bus, monitor_gain_slot, true)
+	AudioServer.set_bus_effect_enabled(party.music_bus, monitor_pan_slot, true)
+
+func stop_monitor() -> void:
+	if monitor_deck < 0:
+		return
+	monitor_deck = -1
+	monitor.stop()
+	monitor.stream = null
+	AudioServer.set_bus_effect_enabled(party.music_bus, monitor_pan_slot, false)
+	AudioServer.set_bus_effect_enabled(party.music_bus, monitor_gain_slot, false)
 
 func has_playback() -> bool:
 	return party.music.any(func(player): return player.playing and not player.stream_paused)
@@ -499,11 +680,22 @@ func mix_weights() -> Vector2:
 	var angle := (crossfade+1)*PI*.25
 	return Vector2(cos(angle)*gains[routing[0]],sin(angle)*gains[routing[1]])
 
-func apply_mix() -> void:
+func apply_mix(ramp := false) -> void:
 	var weights := mix_weights()
+	if is_instance_valid(mix_tween):
+		mix_tween.kill()
+	if ramp:
+		mix_tween = create_tween().set_parallel()
 	for index in range(2):
-		party.music[index].volume_db = -13+trims[routing[index]]
-		AudioServer.set_bus_volume_db(deck_buses[routing[index]],linear_to_db(maxf(.0001,weights[index])))
+		var player := party.music[index]
+		var bus := deck_buses[routing[index]]
+		var target_db := linear_to_db(maxf(.0001, weights[index]))
+		player.volume_db = -13 + trims[routing[index]]
+		if ramp:
+			var update := func(level: float): AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(.0001, level)))
+			mix_tween.tween_method(update, db_to_linear(AudioServer.get_bus_volume_db(bus)), db_to_linear(target_db), .035)
+		else:
+			AudioServer.set_bus_volume_db(bus, target_db)
 
 func toggle_deck(index: int) -> void:
 	engage()
@@ -511,20 +703,34 @@ func toggle_deck(index: int) -> void:
 	if titles[index].is_empty():
 		info.text = tr("Загрузи трек из ноутбука в деку %s.") % DECK_NAMES[index]
 		return
+	var position := player.get_playback_position() if player.playing else float(cues[index])
 	if not player.playing:
-		player.play(cues[index])
+		player.play(position)
 		paused_decks[index] = false
 	else:
 		paused_decks[index] = not paused_decks[index]
 	player.stream_paused = paused_decks[index]
+	if monitor_deck == index and not player.stream_paused:
+		monitor.seek(position)
 
 func deck_position(index: int) -> float:
 	return party.music[index].get_playback_position()
 
+func jog(index: int, amount: float) -> void:
+	var position := deck_position(index)
+	if monitor_deck == index and not party.music[index].playing:
+		position = monitor.get_playback_position()
+	seek(index, position + amount)
+
 func seek(index: int, seconds: float) -> void:
-	var player: AudioStreamPlayer = party.music[index]
+	var player := party.music[index]
+	if player.stream == null:
+		return
+	var position := clampf(seconds, 0.0, maxf(0.0, player.stream.get_length() - .02))
 	if player.playing:
-		player.seek(clampf(seconds,0,maxf(0,player.stream.get_length()-.02)))
+		player.seek(position)
+	if monitor_deck == index:
+		monitor.seek(position)
 
 func toggle_loop(index: int) -> void:
 	engage()
@@ -571,7 +777,11 @@ func current_title() -> String:
 	return titles[audible_deck()] if manual else party.track_titles()[party.track]
 
 func current_builtin() -> int:
-	return sources[audible_deck()] if manual else party.track
+	if not manual:
+		return party.track
+	var source: int = sources[audible_deck()]
+	var bundle := bundle_index(source)
+	return party.track_titles().find(BUNDLED[bundle].title) if bundle >= 0 else source
 
 func dance_phase() -> float:
 	var deck := audible_deck()
@@ -594,6 +804,11 @@ func _process(delta: float) -> void:
 		return
 	if music_library.scanning:
 		music_library.scan_step()
+	if monitor_deck >= 0:
+		if not monitor.playing or monitor.stream != party.music[monitor_deck].stream:
+			stop_monitor()
+		else:
+			monitor.pitch_scale = party.music[monitor_deck].pitch_scale
 	for index in range(2):
 		if loop_starts[index]>=0 and party.music[index].playing and deck_position(index)>=loop_ends[index]:
 			seek(index,loop_starts[index])
@@ -601,7 +816,7 @@ func _process(delta: float) -> void:
 	if echo_enabled:
 		var bpm: float = bpm_fields[audible_deck()].value if manual else party.track_bpm()[party.track]
 		echo.tap1_delay_ms = 60000.0/bpm*echo_beats
-	if not using_controller and not party.near_deck():
+	if not is_open() and not party.near_deck():
 		return
 	refresh_delay -= delta
 	if refresh_delay>0:
@@ -616,6 +831,8 @@ func _process(delta: float) -> void:
 		capture.clear_buffer()
 		var peak := maxf(AudioServer.get_bus_peak_volume_left_db(bus,0),AudioServer.get_bus_peak_volume_right_db(bus,0))
 		channel_meters[channel].value = clampf((peak+48.0)/48.0,0,1)
+	if panel.visible:
+		music_library.update_load_buttons()
 	if is_instance_valid(cross_cap):
 		move_fader(cross_slider,cross_cap,false)
 	if not using_controller:
@@ -636,12 +853,28 @@ func _process(delta: float) -> void:
 		loop_buttons[index].set_pressed_no_signal(loop_starts[index]>=0)
 		transport[index].tooltip_text = "PAUSE" if player.playing and not player.stream_paused else "PLAY"
 		var length: float = player.stream.get_length() if player.stream!=null else 0.0
-		positions[index].max_value = length
+		positions[index].max_value = maxf(.01, length)
+		positions[index].editable = length > 0.0
+		bpm_fields[index].editable = manual and not title.is_empty()
+		var status := tr("Пусто")
+		if not title.is_empty():
+			status = tr("Пауза") if player.playing and player.stream_paused else (tr("Играет") if player.playing else tr("Загружено"))
+		if deck_in_mix(index):
+			status += " · " + tr("В миксе")
+		if index == monitor_deck:
+			status += " · Cue L/R"
+		deck_status[index].text = status
 		time_labels[index].text = "%s / %s" % [format_time(deck_position(index)),format_time(length)]
-		laptop_titles[index].text = "%s   %s" % [DECK_NAMES[index],deck_labels[index].text]
-		laptop_times[index].text = "%s     %.1f BPM" % [time_labels[index].text,bpm_fields[index].value*player.pitch_scale]
+		laptop_titles[index].text = "%s   %s   ·   %s" % [DECK_NAMES[index], deck_labels[index].text, status]
+		var origin: String = {"verified": tr("проверено"), "estimate": tr("оценка"), "manual": tr("вручную")}.get(bpm_origins[index], "")
+		laptop_times[index].text = "%s     %.1f BPM  %s" % [time_labels[index].text,bpm_fields[index].value*player.pitch_scale,origin]
+		bpm_fields[index].suffix = "BPM · " + origin if not origin.is_empty() else "BPM"
+		bpm_fields[index].visible = not title.is_empty()
 		if not positions[index].has_focus() or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 			positions[index].set_value_no_signal(deck_position(index))
+	if using_controller:
+		world_hint.text = controller_message if Time.get_ticks_msec() < controller_message_until else (
+			"A · %s    B · %s    Esc / ПКМ" % [deck_status[0].text, deck_status[1].text])
 
 func format_time(seconds: float) -> String:
 	var whole := int(seconds)

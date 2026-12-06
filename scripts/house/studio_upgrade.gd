@@ -143,3 +143,8 @@ static func install_desk(home: Home) -> void:
 	dimensions.y *= 0.56
 	carrier.scale = dimensions / bounds.size
 	model.position = Vector3(-bounds.get_center().x, -bounds.position.y, -bounds.get_center().z)
+	# The replacement desk is shorter than the original editor bounds.
+	# Keep its physical support at the visible tabletop.
+	var collision := AABB(Vector3(-dimensions.x * .5, 0, -dimensions.z * .5), dimensions)
+	desk.set_meta("furniture_collision", [collision])
+	home.rebuild_body(DESK_ID)

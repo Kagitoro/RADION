@@ -11,7 +11,7 @@ func _init(game_home: Home) -> void:
 	home = game_home
 
 func snapshot() -> String:
-	return JSON.stringify({"format":"radion-home-editor","version":5,"compounds":true,"objects":home.records.values()})
+	return JSON.stringify({"format":"radion-home-editor","version":16,"compounds":true,"objects":home.records.values()})
 
 func record_change(before: String) -> void:
 	if before == snapshot():
@@ -136,11 +136,33 @@ func restore_project(project) -> bool:
 	if int(project.get("version",1))<2:
 		home.openings.install_stock_passages()
 		home.openings.install_studio_windows()
+	var repaired := int(project.get("version",1)) < 6 and repair_service_hall()
+	if int(project.get("version",1)) < 9:
+		preload("res://scripts/house/living_room.gd").arrange(home)
+	if int(project.get("version",1)) < 10:
+		preload("res://scripts/house/living_room.gd").center_seating(home)
+		preload("res://scripts/house/kitchen_finish.gd").arrange_sideboard(home)
+	if int(project.get("version",1)) < 11:
+		preload("res://scripts/house/bathroom_refit.gd").arrange(home)
+	if int(project.get("version",1)) < 12:
+		preload("res://scripts/house/bathroom_refit.gd").separate_shower_and_toilet(home)
+	if int(project.get("version",1)) < 13:
+		preload("res://scripts/house/bathroom_refit.gd").place_bath_plant(home)
+	if int(project.get("version",1)) < 14 and home.records.has("window-bath"):
+		home.records["window-bath"].deleted = true
+	if int(project.get("version",1)) < 15:
+		preload("res://scripts/house/bathroom_refit.gd").widen_shower(home)
+	if int(project.get("version",1)) < 16:
+		preload("res://scripts/house/kitchen_finish.gd").update_appliances(home)
+	if int(project.get("version",1)) == 6:
+		var opening: Dictionary = home.records.get("copy-godot-1101267-30", {})
+		if opening.get("wall_id","") == "copy-godot-940994-22" and is_equal_approx(float(opening.get("wall_offset",0)), .8625/3.045):
+			opening.wall_offset = 0.0
 	for id in home.records:
 		home.apply_item(id)
-	if int(project.get("version",1))<4:
+	if not repaired and int(project.get("version",1))<4:
 		repair_seams(false)
-	if int(project.get("version",1))<5:
+	if not repaired and int(project.get("version",1))<5:
 		repair_hallway()
 	home.rooms.sync_room_details()
 	if home.night_world.initialized:
@@ -150,6 +172,49 @@ func restore_project(project) -> bool:
 	refresh_house_occlusion()
 	home.selected = ""
 	GameEvents.refresh_hud()
+	return true
+
+func repair_service_hall() -> bool:
+	var hall: Dictionary = home.records.get("base-39",{})
+	var bath: Dictionary = home.records.get("base-40",{})
+	var landing: Dictionary = home.records.get("copy-godot-732106-19",{})
+	var partition: Dictionary = home.records.get("copy-godot-940994-22",{})
+	var doorway: Dictionary = home.records.get("copy-godot-1101267-30",{})
+	if hall.is_empty() or bath.is_empty() or landing.is_empty() or partition.is_empty() or doorway.is_empty():
+		return false
+	if absf(float(hall.z)+1.0875)>.04 or absf(float(hall.d)-2.175)>.04 \
+			or absf(float(bath.x)+2.3925)>.04 or absf(float(partition.z)-1.05)>.04:
+		return false
+	var kitchen_opening: Dictionary = home.records.get("passage-base-18",{})
+	if kitchen_opening.is_empty():
+		return false
+	# Use one landing up to the threshold and one tiled slab beyond it.
+	var threshold := .55
+	var floor_y := float(hall.y)
+	hall.merge({"x":-5.08875,"z":-1.2625,"w":8.4375,"d":2.525},true)
+	landing.merge({"x":-2.3925,"y":floor_y-float(landing.h),"z":threshold*.5,"w":3.045,"d":threshold},true)
+	bath.merge({"y":floor_y,"z":(4.11+threshold)*.5,"d":4.11-threshold},true)
+	partition.merge({"x":-2.3925,"z":threshold,"w":3.045},true)
+	doorway.merge({"w":1.02,"wall_offset":0.0},true)
+	# Extend the two end returns to the widened corridor's exterior wall.
+	home.records["base-24"].z = -2.525
+	home.records["base-0"].merge({"z":-1.2625,"d":2.525},true)
+	var kitchen_return: Dictionary = home.records["base-18"]
+	kitchen_return.merge({"z":-1.2625,"w":2.525},true)
+	kitchen_opening.wall_offset = (-.77975+1.2625)/2.525
+	home.records["base-74"].z = -2.35
+	var console: Dictionary = home.records["base-75"]
+	if absf(float(console.z)+1.71)<.13:
+		console.z = float(console.z)-.35
+	# In the legacy arrangement the window wall and floor stopped short of the bath wall.
+	home.records["base-16"].merge({"x":-6.6125,"w":5.395},true)
+	home.records["base-38"].merge({"x":-6.6125,"z":1.715,"w":5.395,"d":3.53},true)
+	var shared: Dictionary = home.records["base-2"]
+	shared.merge({"y":floor_y,"z":2.0275,"d":4.155},true)
+	for id in ["base-3","base-71","base-72","build-560012-14","copy-godot-638494-17",
+			"copy-godot-744954-20","copy-godot-1027850-27","copy-godot-1056309-29"]:
+		if home.records.has(id):
+			home.records[id].deleted = true
 	return true
 
 func refresh_house_occlusion() -> void:

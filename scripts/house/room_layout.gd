@@ -32,6 +32,8 @@ func floor_surface(row: Dictionary) -> float:
 
 func footstep_surface(point: Vector3) -> String:
 	var planar := Vector2(point.x,point.z)
+	if home.night_world.backyard.contains(planar):
+		return "dirt"
 	for row in home.records.values():
 		if bool(row.deleted) or not inside_room(row,planar):
 			continue

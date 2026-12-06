@@ -49,17 +49,17 @@ metadata/fixture = "base-42"
 [node name="Bath_Fill" type="OmniLight3D" parent="." unique_id=1847870487]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.9306438, 1.75706, 1.114395)
 light_color = Color(1, 0.90588236, 0.79607844, 1)
-light_energy = 0.188
+light_energy = 0.42
 omni_range = 6.0
 omni_attenuation = 1.35
 
 [node name="Bath_CeilingSpot" type="SpotLight3D" parent="." unique_id=1009860395]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -2.4390283, 2.6376307, 1.5447491)
-light_color = Color(1, 0.9411765, 0.84313726, 1)
-light_energy = 0.912
+light_color = Color(1, 0.83, 0.64, 1)
+light_energy = 2.2
 spot_range = 7.5
 spot_attenuation = 1.1
-spot_angle = 60.73353
+spot_angle = 72
 metadata/fixture = "base-90"
 
 [node name="Living_Chandelier" type="OmniLight3D" parent="." unique_id=1872155530]

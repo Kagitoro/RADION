@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://xosc1fi8th32"
+
+[deps]
+
+files=["res://output/hero-gait.run.translation", "res://output/hero-gait.clip.translation", "res://output/hero-gait.clip.translation", "res://output/hero-gait.speed.translation", "res://output/hero-gait.speed.translation", "res://output/hero-gait.travel.translation", "res://output/hero-gait.travel.translation", "res://output/hero-gait.rate.translation", "res://output/hero-gait.rate.translation", "res://output/hero-gait.phase.translation", "res://output/hero-gait.phase.translation"]
+
+source_file="res://output/hero-gait.csv"
+dest_files=["res://output/hero-gait.run.translation", "res://output/hero-gait.clip.translation", "res://output/hero-gait.clip.translation", "res://output/hero-gait.speed.translation", "res://output/hero-gait.speed.translation", "res://output/hero-gait.travel.translation", "res://output/hero-gait.travel.translation", "res://output/hero-gait.rate.translation", "res://output/hero-gait.rate.translation", "res://output/hero-gait.phase.translation", "res://output/hero-gait.phase.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

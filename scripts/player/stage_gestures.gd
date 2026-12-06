@@ -13,6 +13,7 @@ var elapsed := 0.0
 var beat_length := 0.5
 var lead_in := 0.3
 var last_clap := -1
+var outgoing_pose: Dictionary[int, Quaternion] = {}
 var clap := AudioStreamPlayer.new()
 
 func _init(night_game: NightGame) -> void:
@@ -31,7 +32,6 @@ func open() -> void:
 		return
 	if player.view_model.active or game.home.party.hands_busy():
 		return
-	gesture = -1
 	show()
 	game.home.set_modal(true)
 
@@ -88,6 +88,16 @@ func play_gesture(choice: int) -> void:
 	if player.view_model.active or game.home.party.hands_busy():
 		GameEvents.notify(tr("Руки заняты."))
 		return
+	outgoing_pose.clear()
+	if gesture >= 0:
+		var rig := player.dj_rig
+		var skeleton := rig.skeleton
+		var spine := skeleton.find_bone("Spine")
+		if spine >= 0:
+			outgoing_pose[spine] = skeleton.get_bone_pose_rotation(spine)
+		for arm in rig.arms:
+			for bone: int in [arm.x, arm.y, arm.z]:
+				outgoing_pose[bone] = skeleton.get_bone_pose_rotation(bone)
 	gesture = choice
 	elapsed = 0.0
 	last_clap = -1
@@ -112,7 +122,8 @@ func pose(player: Player, delta: float) -> void:
 	if elapsed >= duration:
 		gesture = -1
 		return
-	var weight := smoothstep(lead_in - 0.3, lead_in, elapsed) * (1.0 - smoothstep(duration - 0.48, duration, elapsed))
+	var entry := smoothstep(lead_in - 0.3, lead_in, elapsed) if outgoing_pose.is_empty() else 1.0
+	var weight := entry * (1.0 - smoothstep(duration - 0.48, duration, elapsed))
 	var phase := (elapsed - lead_in) / beat_length
 	var pulse := cos(phase * TAU)
 	var rig := player.dj_rig
@@ -128,8 +139,8 @@ func pose(player: Player, delta: float) -> void:
 		1:
 			wrist = Vector3(0.14 + pulse * 0.022, -0.055 + pulse * 0.045, -0.34)
 		2:
-			var apart := lerpf(0.026, 0.125, (1.0 - pulse) * 0.5)
-			wrist = Vector3(apart, -0.12, -0.36)
+			var apart := lerpf(0.041, 0.15, (1.0 - pulse) * 0.5)
+			wrist = Vector3(apart, -0.17, -0.27)
 			pose_arm(player, 1 - player.drink_arm, -side, Vector3(-wrist.x, wrist.y, wrist.z), weight)
 			var hit := floori(phase)
 			if hit >= 0 and hit > last_clap and weight > 0.5:
@@ -140,6 +151,13 @@ func pose(player: Player, delta: float) -> void:
 			var sweep := smoothstep(-0.15, 0.24, elapsed - lead_in)
 			wrist = Vector3(lerpf(0.17, 0.10, sweep), lerpf(-0.13, 0.055 + pulse * 0.025, sweep), -0.36)
 	pose_arm(player, player.drink_arm, side, wrist, weight)
+	if not outgoing_pose.is_empty():
+		var blend := smoothstep(0.0, lead_in, elapsed)
+		for bone in outgoing_pose:
+			var target := rig.skeleton.get_bone_pose_rotation(bone)
+			rig.skeleton.set_bone_pose_rotation(bone, outgoing_pose[bone].slerp(target, blend))
+		if elapsed >= lead_in:
+			outgoing_pose.clear()
 
 func pose_arm(player: Player, index: int, side: float, target: Vector3, weight: float) -> void:
 	var rig := player.dj_rig
@@ -149,7 +167,14 @@ func pose_arm(player: Player, index: int, side: float, target: Vector3, weight: 
 	var reached := skeleton.to_local(player.camera.to_global(target))
 	rig.point_arm(arm, idle.lerp(reached, weight), Vector3(side, -0.7, -0.18))
 	var wrist := skeleton.get_bone_global_pose(arm.z).basis.orthonormalized()
-	var finger_direction := Vector3(-signf(target.x) * 0.38, 0.88, -0.12) if gesture == 2 else Vector3(0, 0.95, -0.28)
+	if gesture == 2:
+		# Local normal of the DJ_Game palm pad in its wrist bind frame.
+		var pad := Vector3(signf(target.x)*.254,.015,-.967).normalized()
+		var facing := Basis.looking_at(Vector3.LEFT*signf(target.x),Vector3(0,.88,-.48).normalized())
+		var palm := skeleton.global_basis.orthonormalized().inverse()*player.camera.global_basis*facing*Basis.looking_at(pad,Vector3.UP).inverse()
+		rig.set_joint_rotation(arm.z,wrist.slerp(palm,weight))
+		return
+	var finger_direction := Vector3(0, 0.95, -0.28)
 	var desired := skeleton.global_basis.inverse() * player.camera.global_basis * finger_direction
 	var turn := Quaternion(wrist.y, desired.normalized())
 	var bend := minf(0.65, deg_to_rad(35.0) / maxf(turn.get_angle(), 0.001))

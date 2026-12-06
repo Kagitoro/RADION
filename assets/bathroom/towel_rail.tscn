@@ -1,0 +1,63 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="charcoal"]
+albedo_color = Color(0.14,0.15,0.15, 1)
+roughness = 0.56
+
+[sub_resource type="StandardMaterial3D" id="brass"]
+albedo_color = Color(0.60,0.43,0.24, 1)
+roughness = 0.35
+
+[sub_resource type="StandardMaterial3D" id="olive"]
+albedo_color = Color(0.38,0.43,0.30, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="linen"]
+albedo_color = Color(0.83,0.71,0.55, 1)
+roughness = 0.97
+
+[sub_resource type="BoxMesh" id="Mesh0"]
+material = SubResource("charcoal")
+size = Vector3(0.035, 0.06, 0.09)
+
+[sub_resource type="BoxMesh" id="Mesh1"]
+material = SubResource("brass")
+size = Vector3(0.64, 0.022, 0.025)
+
+[sub_resource type="BoxMesh" id="Mesh2"]
+material = SubResource("olive")
+size = Vector3(0.31, 0.5, 0.038)
+
+[sub_resource type="BoxMesh" id="Mesh3"]
+material = SubResource("linen")
+size = Vector3(0.16, 0.32, 0.035)
+
+[sub_resource type="BoxMesh" id="Mesh4"]
+material = SubResource("linen")
+size = Vector3(0.308, 0.018, 0.002)
+
+[node name="TowelRail" type="Node3D"]
+
+[node name="Mount0" type="MeshInstance3D" parent="."]
+position = Vector3(-0.29, 0, 0.04)
+mesh = SubResource("Mesh0")
+
+[node name="Mount2" type="MeshInstance3D" parent="."]
+position = Vector3(0.29, 0, 0.04)
+mesh = SubResource("Mesh0")
+
+[node name="Rail" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, 0.09)
+mesh = SubResource("Mesh1")
+
+[node name="BathTowel" type="MeshInstance3D" parent="."]
+position = Vector3(-0.1, -0.24, 0.108)
+mesh = SubResource("Mesh2")
+
+[node name="HandTowel" type="MeshInstance3D" parent="."]
+position = Vector3(0.16, -0.15, 0.11)
+mesh = SubResource("Mesh3")
+
+[node name="WovenBorder" type="MeshInstance3D" parent="."]
+position = Vector3(-0.1, -0.434, 0.129)
+mesh = SubResource("Mesh4")

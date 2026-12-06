@@ -1,0 +1,131 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="oak"]
+albedo_color = Color(0.47,0.29,0.16, 1)
+roughness = 0.74
+
+[sub_resource type="StandardMaterial3D" id="edge"]
+albedo_color = Color(0.27,0.17,0.11, 1)
+roughness = 0.74
+
+[sub_resource type="StandardMaterial3D" id="linen"]
+albedo_color = Color(0.83,0.71,0.55, 1)
+roughness = 0.97
+
+[sub_resource type="CylinderMesh" id="Mesh0"]
+material = SubResource("oak")
+top_radius = 0.184
+bottom_radius = 0.157
+height = 0.46
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh1"]
+material = SubResource("edge")
+top_radius = 0.165
+bottom_radius = 0.165
+height = 0.013
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh2"]
+material = SubResource("edge")
+top_radius = 0.1684
+bottom_radius = 0.1684
+height = 0.013
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh3"]
+material = SubResource("edge")
+top_radius = 0.1718
+bottom_radius = 0.1718
+height = 0.013
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh4"]
+material = SubResource("edge")
+top_radius = 0.1752
+bottom_radius = 0.1752
+height = 0.013
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh5"]
+material = SubResource("edge")
+top_radius = 0.1786
+bottom_radius = 0.1786
+height = 0.013
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh6"]
+material = SubResource("edge")
+top_radius = 0.182
+bottom_radius = 0.182
+height = 0.013
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh7"]
+material = SubResource("edge")
+top_radius = 0.1854
+bottom_radius = 0.1854
+height = 0.013
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh8"]
+material = SubResource("linen")
+top_radius = 0.19
+bottom_radius = 0.19
+height = 0.032
+radial_segments = 12
+rings = 1
+
+[sub_resource type="BoxMesh" id="Mesh9"]
+material = SubResource("edge")
+size = Vector3(0.09, 0.026, 0.025)
+
+[node name="LaundryHamper" type="Node3D"]
+
+[node name="WovenBasket" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.24, 0)
+mesh = SubResource("Mesh0")
+
+[node name="Weave0" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.06, 0)
+mesh = SubResource("Mesh1")
+
+[node name="Weave1" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.11499999999999999, 0)
+mesh = SubResource("Mesh2")
+
+[node name="Weave2" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.16999999999999998, 0)
+mesh = SubResource("Mesh3")
+
+[node name="Weave3" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.225, 0)
+mesh = SubResource("Mesh4")
+
+[node name="Weave4" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.28, 0)
+mesh = SubResource("Mesh5")
+
+[node name="Weave5" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.335, 0)
+mesh = SubResource("Mesh6")
+
+[node name="Weave6" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.39, 0)
+mesh = SubResource("Mesh7")
+
+[node name="Lid" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.474, 0)
+mesh = SubResource("Mesh8")
+
+[node name="Loop" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.504, 0)
+mesh = SubResource("Mesh9")

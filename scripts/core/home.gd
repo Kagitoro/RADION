@@ -98,6 +98,13 @@ func _ready() -> void:
 	openings.prepare_room_windows()
 	openings.install_stock_passages()
 	openings.install_studio_windows()
+	preload("res://scripts/house/living_room.gd").arrange(self)
+	preload("res://scripts/house/living_room.gd").center_seating(self)
+	preload("res://scripts/house/kitchen_finish.gd").arrange_sideboard(self)
+	preload("res://scripts/house/kitchen_finish.gd").update_appliances(self)
+	preload("res://scripts/house/bathroom_refit.gd").arrange(self)
+	preload("res://scripts/house/bathroom_refit.gd").separate_shower_and_toilet(self)
+	preload("res://scripts/house/bathroom_refit.gd").widen_shower(self)
 	for id in records:
 		apply_item(id)
 	preload("res://scripts/house/kitchen_finish.gd").fit_dining_set(self)
@@ -263,6 +270,8 @@ func apply_item(id: String) -> void:
 	var model: Node3D = nodes[id]
 	transform_item(model, s)
 	model.visible = not bool(s.deleted)
+	if id in ["copy-godot-1101267-30", "passage-base-7"] and openings.kind(s) == "opening":
+		openings.fit_bathroom_door(model, s)
 	rebuild_body(id)
 	if s.has("wall_id"):
 		openings.refresh(str(s.wall_id))
@@ -297,6 +306,9 @@ func rebuild_body(id: String) -> void:
 		furniture.collision_mask = 0
 		furniture.set_meta("item_id", id)
 		ground_root.add_child(furniture)
+		if model.has_meta("interaction_door"):
+			var target := model.get_node(model.get_meta("interaction_door"))
+			furniture.set_meta("interaction_door", furniture.get_path_to(target))
 		furniture.global_transform = model.global_transform.orthonormalized()
 		for box: AABB in bounds:
 			openings.shape(furniture, box.get_center() * model.scale, box.size * model.scale)

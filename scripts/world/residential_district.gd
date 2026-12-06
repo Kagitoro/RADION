@@ -89,7 +89,9 @@ func build_perimeter() -> void:
 	var south := BOUNDS.end.y
 	for x in [west+.15, east-.15]:
 		world.box(edge, Vector3(x, .55, (north+south)*.5), Vector3(.3, 1.1, south-north), colors, true)
-	world.box(edge, Vector3((west+east)*.5, .55, north+.15), Vector3(east-west, 1.1, .3), colors, true)
+	# The avenue continues north into the arrival road.
+	for span in [Vector2(west, ROAD_X-4.0), Vector2(ROAD_X+4.0,east)]:
+		world.box(edge, Vector3((span.x+span.y)*.5, .55, north+.15), Vector3(span.y-span.x, 1.1, .3), colors, true)
 	for span in [Vector2(west, -62.0), Vector2(-49.0, east)]:
 		world.box(edge, Vector3((span.x+span.y)*.5, .55, south-.15), Vector3(span.y-span.x, 1.1, .3), colors, true)
 

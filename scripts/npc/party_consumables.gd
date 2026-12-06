@@ -181,10 +181,7 @@ func sync_mirror() -> void:
 			continue
 		var original: Node3D = pair[1]
 		copy.visible = original.is_visible_in_tree()
-		copy.global_transform = Transform3D(original.global_basis,actor.view_to_body(original.global_position))
-		if original.get_parent() == view().right_pivot and is_instance_valid(actor.reflected_hand) and actor.reflected_hand.visible:
-			var wrist := Transform3D(actor.reflected_grip_basis,actor.action_grip.global_position)
-			copy.global_transform = wrist * view().right.global_transform.affine_inverse() * original.global_transform
+		copy.global_transform = actor.reflected_prop_transform(original)
 		for path in pair[2]:
 			var target := NodePath(path)
 			var from := original.get_node_or_null(NodePath(target.get_concatenated_names()))
@@ -483,10 +480,10 @@ func crack_can() -> void:
 ## just short of their middle joints.
 const CIG_IN_HAND := Vector3(-.042,.0185,-.116)
 const CIG_HAND_TURN := Vector3(0,-PI*.5,0)
-## Hand turned so the palm faces the lips and the fingers point up-left.
-const HAND_AT_LIPS := Vector3(.1,PI*.5,-.45)
 ## Cigarette resting on the lips, relative to the mouth anchor.
 const LIPS_TURN := Vector3(.08,-.24,0)
+## Undo the filter's quarter-turn in the hand so its axis stays continuous at release.
+const HAND_AT_LIPS := Vector3(0,LIPS_TURN.y+PI*.5,LIPS_TURN.x)
 const LIP_VIEW_OFFSET := Vector3(.016,-.015,.032)
 const FILTER_SEAT := Vector3(0,0,.009)
 
@@ -547,7 +544,8 @@ func light_cigarette() -> void:
 		[.95,lighter_at+Vector3(0,.002,0)],[1.03,lighter_at+Vector3(0,-.006,0)],[1.18,lighter_at],
 		[1.38,lighter_at+Vector3(0,.002,0)],[1.45,lighter_at+Vector3(0,-.006,0)],[1.56,lighter_at],
 		[2.0,lighter_at+Vector3(.001,.002,0)],[2.35,lighter_at+Vector3(.002,.001,0)],
-		[2.5,lighter_at+Vector3(-.02,.02,.0)],[2.65,lighter_at+Vector3(-.07,-.08,.02)],[3.0,lighter_at+Vector3(-.24,-.38,.08)],
+		# After flame_off, lower the lighter in front of the jacket.
+		[2.5,lighter_at+Vector3(-.02,.02,0)],[2.65,lighter_at+Vector3(-.095,-.08,-.075)],[3.0,lighter_at+Vector3(-.25,-.38,-.06)],
 	])
 	FPViewModel.track(clip,"Sway/Left:rotation",[
 		[0.0,Vector3(.6,.8,.7)],[.42,Vector3(.1,.3,.25)],[.62,Vector3(-.08,-.3,0)],[.85,Vector3(0,-.2,.04)],

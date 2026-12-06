@@ -101,6 +101,12 @@ const HOUSE_WALK_END := Vector3(-2.67,0,.75)
 const FIRST_PARK := Vector3(-11.55,0,-1.50)
 const FIRST_KIR := Vector3(-8.24,0,1.12)
 const FIRST_EYE := Vector3(-9.80,1.64,1.15)
+var arrival_route: Curve3D
+var arrival_distance := 0.0
+var arrival_speed := 0.0
+var arrival_cruise := 4.0
+var arrival_turn := 0.0
+var exit_ready := false
 var arrival_car: Node3D
 var friend: Node3D
 var key_prop: Node3D
@@ -207,7 +213,8 @@ func build_entrance() -> void:
 		entry_opened = true
 	entrance_door = load("res://assets/entrance/front_door.tscn").instantiate()
 	home.night_world.street.add_child(entrance_door)
-	entrance_door.position = Vector3(.02,0,-.53)
+	entrance_door.position = home.night_world.door_center - home.night_world.street.position + Vector3(.02,0,-.53)
+	home.night_world.entrance_offset_changed.connect(func(delta: Vector3): entrance_door.position += delta)
 	entrance_leaf = entrance_door.get_node("Leaf")
 	entrance_shape = entrance_leaf.get_node("Collision")
 	entrance_door.setup(home,entry_opened)
@@ -296,11 +303,15 @@ func start(is_replay: bool = false) -> void:
 		return
 	active = true
 	replay = is_replay
-	origin = home.night_world.door_center
+	origin = home.night_world.street.position
 	line = 0
 	elapsed = 0.0
 	running_time = 0.0
 	driving_clock = 0.0
+	arrival_distance = 0.0
+	arrival_speed = 0.0
+	exit_ready = false
+	arrival_route = Highway.route(FIRST_PARK)
 	exit_sound_step = 0
 	wake_played = false
 	ring_played = false
@@ -349,6 +360,14 @@ func start(is_replay: bool = false) -> void:
 	home.night_world.street.add_child(cabin)
 	cabin.position = arrival_car.position
 	cabin.build(home.night_world,arrival_car.get_node("KirPickup"))
+	var driving_duration := 0.0
+	for i in EXIT_LINE:
+		var row: Array = LINES[i]
+		var recording: AudioStream = dialogue.get(row[4])
+		var lead := CLEAR_WAKE_LINE if i==0 else (VOICEMAIL_PLAY if i==PHONE_LINE else .19)
+		var length := float(row[1]) if recording==null else recording.get_length()+lead+(.74 if i==PHONE_LINE else .53)
+		driving_duration += maxf(float(row[1]),length) if i==0 else length
+	arrival_cruise = (arrival_route.get_baked_length()-62.0)/maxf(driving_duration-23.0,1.0)
 	build_city_entry()
 	friend = PartyGuest.new(12,null,home.party.psx_assets)
 	KirPerformer.replace_on(friend)
@@ -423,7 +442,7 @@ func build_city_entry() -> void:
 	var world := home.night_world
 	city_entry = Node3D.new()
 	world.street.add_child(city_entry)
-	city_entry.position = Vector3(-55.30,0,-15.0)
+	city_entry.position = Vector3(-55.30,0,-34.0)
 	var metal := Color("#4a525c")
 	world.box(city_entry,Vector3(-3.27,1.36,0),Vector3(.085,2.72,.085),metal)
 	world.box(city_entry,Vector3(3.27,1.36,0),Vector3(.085,2.72,.085),metal)
@@ -492,6 +511,8 @@ func advance_line() -> void:
 		close_time = 0.0
 		return
 	if line+1==EXIT_LINE:
+		if not exit_ready:
+			return
 		engine.stop()
 		home.night_world.district.arrival_z = INF
 	if LINES[line][0]!=LINES[line+1][0] and LINES[line+1][0]!=1 and line!=EXIT_LINE and line<KEY_LINE:
@@ -583,19 +604,7 @@ func update_shot(delta: float) -> void:
 	var focus := Vector3.ZERO
 	if shot<=1:
 		driving_clock += delta
-		var speed := Highway.speed(cabin.position.z)
-		speed *= lerpf(.20,1.0,smoothstep(0.0,6.5,17.9-cabin.position.z))
-		if line==7:
-			speed = lerpf(speed,.65,smoothstep(0.0,line_duration,elapsed))
-		var travel := minf(speed * delta, maxf(0.0, 17.9 - cabin.position.z))
-		var step := home.night_world.district.advance_arrival(cabin.position.z, travel, delta)
-		cabin.position.z += step
-		if delta > 0:
-			speed = step / delta
-			cabin.speed_display.text = "%02d" % roundi(speed * 3.6)
-		cabin.position.x = Highway.LANE_X+sin(driving_clock*.56)*.072
-		cabin.position.y = sin(driving_clock*5.6)*.002
-		cabin.rotation.y = cos(driving_clock*.56)*.013
+		var speed := advance_drive(delta)
 		arrival_car.position = cabin.position
 		arrival_car.rotation.y = cabin.rotation.y
 		headlight_mount.transform = cabin.transform
@@ -609,8 +618,6 @@ func update_shot(delta: float) -> void:
 		engine.volume_db = move_toward(engine.volume_db,engine_db,delta*19.0)
 		if exterior:
 			cabin.update_pose(delta,driving_clock,PhoneUI.Page.OFF,0,Vector2.ZERO,0,0,false)
-			for wheel_node in arrival_wheels:
-				wheel_node.rotate_x(delta*speed/.44)
 			camera.fov = 55.0
 			camera.global_position = cabin.to_global(Vector3(2.45,1.04,-5.35+elapsed*.21))
 			camera.look_at(cabin.to_global(Vector3(-.05,1.12,.95)))
@@ -650,7 +657,7 @@ func update_shot(delta: float) -> void:
 		var sleepy := 1.0-smoothstep(6.55,10.0,elapsed) if line==0 else 0.0
 		var base_eye := Cabin.EYE+Vector3(-sleepy*.11,sin(driving_clock*2.5)*.004-sleepy*.18,-sleepy*.07)+Vector3(0,-.033,.046)*look
 		eye = cabin.to_global(base_eye)-origin
-		cabin_glance = move_toward(cabin_glance,1.0 if line in [1,2,3,5,6,7] else 0.0,delta*1.48)
+		cabin_glance = move_toward(cabin_glance,1.0 if line in [1,2,3,5,6,7] and arrival_distance < arrival_route.get_baked_length()-50.0 else 0.0,delta*1.48)
 		var gaze := Vector3(-.31,1.34,2.9).lerp(Vector3(.46,1.36,-.19),smoothstep(0,1,cabin_glance)*.98)
 		gaze = gaze.lerp(Vector3(-.57,.87,1.55),sleepy)
 		focus = cabin.to_global(gaze.lerp(cabin.phone.position,look))-origin
@@ -725,7 +732,7 @@ func update_shot(delta: float) -> void:
 			rig.speaking = LINES[line][2]=="Kir" and voice.playing
 			rig.pose(delta,line==KEY_LINE and elapsed<2.9,1.0,false,0.0)
 			if line != KEY_LINE or elapsed > 2.90:
-				rig.attend_to(origin+eye,cue,voice_time)
+				rig.attend_to(origin+eye,cue,voice_time,delta)
 			rig.dialogue_gesture(cue,elapsed,gesture_target)
 			if key_prop.visible:
 				var pinch := rig.key_contact()
@@ -756,24 +763,77 @@ func update_shot(delta: float) -> void:
 	if line==0:
 		camera.rotate_object_local(Vector3.BACK,-.21*(1.0-smoothstep(6.55,10.0,elapsed)))
 
+func advance_drive(delta: float) -> float:
+	var length := arrival_route.get_baked_length()
+	var remaining := length-arrival_distance
+	var target := minf(arrival_cruise,sqrt(maxf(0,2.0*1.25*remaining)))
+	# Slow down for both turns and the house entrance.
+	var here := arrival_route.sample_baked(arrival_distance,true)
+	for lookahead in [0.0, 5.0, 12.0, 22.0]:
+		var sample := minf(arrival_distance+lookahead,length-1.1)
+		var before := arrival_route.sample_baked(maxf(0.0,sample-1.0),true)
+		var middle := arrival_route.sample_baked(sample,true)
+		var after := arrival_route.sample_baked(minf(length,sample+1.0),true)
+		var curvature := absf((middle-before).signed_angle_to(after-middle,Vector3.UP))
+		var corner_speed := minf(arrival_cruise,sqrt(1.2/maxf(curvature,.001)))
+		target = minf(target,sqrt(corner_speed*corner_speed+2.0*1.6*lookahead))
+	if here.z > -29.0:
+		target = minf(target,3.0)
+	arrival_speed = move_toward(arrival_speed,target,delta*1.6)
+	var step := minf(arrival_speed*delta,remaining)
+	if here.z < -29.0:
+		step = home.night_world.district.advance_arrival(here.z,step,delta)
+	else:
+		home.night_world.district.arrival_z = INF
+	var next_distance := arrival_distance+step
+	var next := arrival_route.sample_baked(next_distance,true)
+	var ahead := arrival_route.sample_baked(minf(next_distance+.25,length),true)
+	var behind := arrival_route.sample_baked(maxf(next_distance-.25,0),true)
+	var direction := behind.direction_to(ahead)
+	var yaw := atan2(direction.x,direction.z)
+	arrival_turn = clampf(angle_difference(cabin.rotation.y,yaw)/maxf(step,.05)*3.0,-.7,.7)
+	cabin.road_steering = arrival_turn
+	# Swept body test includes scenery and traffic, excluding this car and the hidden player.
+	var query := PhysicsShapeQueryParameters3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.12,1.45,4.95)
+	query.shape = shape
+	query.transform = Transform3D(Basis(Vector3.UP,yaw),cabin.global_position+Vector3.UP*.99)
+	query.motion = cabin.get_parent().global_basis*(next-here)
+	query.collision_mask = 1
+	var excluded: Array[RID] = [home.player.get_rid()]
+	for body in arrival_car.find_children("*","CollisionObject3D",true,false):
+		excluded.append(body.get_rid())
+	query.exclude = excluded
+	var safe := home.get_world_3d().direct_space_state.cast_motion(query)
+	if safe[0] < 1.0:
+		arrival_speed = 0.0
+		return 0.0
+	arrival_distance = next_distance
+	cabin.position = next
+	cabin.rotation.y = yaw
+	cabin.speed_display.text = "%02d" % roundi(arrival_speed*3.6)
+	for wheel_node in arrival_wheels:
+		wheel_node.rotate_x(step/.40)
+	if remaining-step < .015:
+		arrival_distance = length
+		cabin.position = FIRST_PARK
+		cabin.rotation.y = 0.0
+		arrival_speed = 0.0
+		exit_ready = true
+	return arrival_speed
+
 func update_first_exit(delta: float) -> void:
-	var stop := smoothstep(0.0,1.24,elapsed)
-	cabin.position = FIRST_PARK+Vector3(0,0,-2.1*(1.0-stop))
+	cabin.position = FIRST_PARK
 	cabin.rotation = Vector3.ZERO
-	var t := clampf(elapsed / 1.24,0,1)
-	cabin.speed_display.text = "%02d" % roundi(3.6 * 2.1 / 1.24 * 6.0 * t * (1.0-t))
+	cabin.speed_display.text = "00"
 	cabin.show()
 	arrival_car.transform = cabin.transform
 	arrival_car.hide()
 	headlight_mount.transform = cabin.transform
 	for light in headlights:
 		light.visible = elapsed<1.36
-	if elapsed<1.37 and not engine.playing:
-		engine.volume_db = -23
-		engine.pitch_scale = .78
-		engine.play()
-	if elapsed>=1.37 and engine.playing:
-		engine.stop()
+	engine.stop()
 	var passenger_open := smoothstep(1.63,2.28,elapsed)*(1.0-smoothstep(3.70,4.20,elapsed))
 	var driver_open := smoothstep(1.49,2.16,elapsed)*(1.0-smoothstep(2.94,3.44,elapsed))
 	cabin.set_exit_doors(passenger_open,driver_open)

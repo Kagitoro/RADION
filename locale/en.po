@@ -1716,3 +1716,78 @@ msgstr "Could not save the video."
 
 msgid "Открыть последнее видео"
 msgstr "Open latest video"
+
+msgid "Фото · %d"
+msgstr "Photos · %d"
+
+msgid "Видео · %d"
+msgstr "Videos · %d"
+
+msgid "Повреждённое фото"
+msgstr "Damaged photo"
+
+msgid "Открыть фото"
+msgstr "Open photo"
+
+msgid "Предыдущая страница"
+msgstr "Previous page"
+
+msgid "Следующая страница"
+msgstr "Next page"
+
+msgid "Фото"
+msgstr "Photo"
+
+msgid "Не удалось открыть фото."
+msgstr "Could not open photo."
+
+msgid "Предыдущее фото"
+msgstr "Previous photo"
+
+msgid "Следующее фото"
+msgstr "Next photo"
+
+msgid "Удалить фото"
+msgstr "Delete photo"
+
+msgid "Удалить видео"
+msgstr "Delete video"
+
+msgid "Видео"
+msgstr "Video"
+
+msgid "Не удалось открыть видео в проигрывателе."
+msgstr "Could not open video in the media player."
+
+msgid "Удалить файл?"
+msgstr "Delete file?"
+
+msgid "Это действие нельзя отменить."
+msgstr "This action cannot be undone."
+
+msgid "Не удалось удалить файл."
+msgstr "Could not delete file."
+
+msgid "Снять ориентир"
+msgstr "Clear destination"
+
+msgid "Видео %d"
+msgstr "Video %d"
+
+msgid "Карта города"
+msgstr "City map"
+
+msgid "Все места"
+msgstr "All places"
+
+msgid "Цель"
+msgstr "Objective"
+
+msgid "Выберите место на карте"
+msgstr "Select a place on the map"
+
+msgid "Обзор · ПКМ — курсор телефона"
+msgstr "Look around · RMB — phone cursor"
+
+msgid "Экран телефона · ПКМ — обзор"
+msgstr "Phone screen · RMB — look around"

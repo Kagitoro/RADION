@@ -3,7 +3,8 @@ extends Node
 const PREVIEW_SIZE := Vector2i(192, 410)
 const PHOTO_PREFIX := "phone-photo-"
 const VIDEO_PREFIX := "phone-video-"
-const GALLERY_LIMIT := 12
+const Gallery := preload("res://scripts/phone/phone_gallery.gd")
+var media := Gallery.new()
 const Video := preload("res://scripts/phone/phone_video.gd")
 
 var view: SubViewport
@@ -229,38 +230,13 @@ func capture() -> void:
 	var image := view.get_texture().get_image()
 	var result := ERR_CANT_CREATE
 	if image != null and not image.is_empty():
-		result = image.save_png(SavePaths.file(PHOTO_PREFIX + media_stamp() + ".png"))
+		result = media.save_photo(image, media_stamp())
 	busy = false
 	if result != OK:
 		show_notice(tr("Не удалось сохранить фото."))
 
 func gallery(phone) -> void:
-	phone.show_detail(tr("Галерея"), "home")
-	var directory := SavePaths.file("")
-	var photos := DirAccess.get_files_at(directory)
-	photos.reverse()
-	var shown := 0
-	for file in photos:
-		if not file.begins_with(PHOTO_PREFIX) or not file.ends_with(".png"):
-			continue
-		var image := Image.load_from_file(directory.path_join(file))
-		if image == null or image.is_empty():
-			continue
-		var photo := TextureRect.new()
-		photo.texture = ImageTexture.create_from_image(image)
-		photo.custom_minimum_size.y = 200
-		photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		phone.body.add_child(photo)
-		shown += 1
-		if shown == GALLERY_LIMIT:
-			break
-	if shown == 0:
-		phone.add_text(tr("Пока нет фотографий."))
-	for file in photos:
-		if file.begins_with(VIDEO_PREFIX) and file.ends_with(".avi"):
-			phone.add_button(tr("Открыть последнее видео"), OS.shell_open.bind(ProjectSettings.globalize_path(directory.path_join(file))))
-			break
+	media.build(phone)
 
 func media_stamp() -> String:
 	return "%015d-%013d-%d" % [int(Time.get_unix_time_from_system() * 1000), Time.get_ticks_msec(), OS.get_process_id()]

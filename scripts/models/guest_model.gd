@@ -223,9 +223,15 @@ func pose(delta: float, walking: bool, speed: float, dance: bool, beat: float) -
 	knockdown_time = maxf(0,knockdown_time-delta)
 	if knockdown_time>0:
 		desired = &"death"
+	var pace := clampf(speed,.75,1.25) if walking else 1.0
+	var player_gait := player_body and (desired == &"walk" or desired == &"run")
 	if desired!=clip:
 		clip = desired
-		animator.play(clip,.18,clampf(speed,.75,1.25) if walking else 1.0)
+		animator.play(clip,.18,1.0 if player_gait else pace)
+	if player_body:
+		# Velocity keeps changing after the crossfade starts. Advance the same
+		# gait at the current pace without resetting its phase or foot contacts.
+		animator.speed_scale = pace if player_gait else 1.0
 	animator.advance(delta)
 	if face_mesh:
 		face_clock += delta

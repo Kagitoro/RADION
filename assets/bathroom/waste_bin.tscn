@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="charcoal"]
+albedo_color = Color(0.14,0.15,0.15, 1)
+roughness = 0.56
+
+[sub_resource type="StandardMaterial3D" id="brass"]
+albedo_color = Color(0.60,0.43,0.24, 1)
+roughness = 0.35
+
+[sub_resource type="CylinderMesh" id="Mesh0"]
+material = SubResource("charcoal")
+top_radius = 0.112
+bottom_radius = 0.1
+height = 0.29
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh1"]
+material = SubResource("brass")
+top_radius = 0.117
+bottom_radius = 0.117
+height = 0.018
+radial_segments = 12
+rings = 1
+
+[sub_resource type="BoxMesh" id="Mesh2"]
+material = SubResource("charcoal")
+size = Vector3(0.086, 0.018, 0.063)
+
+[node name="PedalBin" type="Node3D"]
+
+[node name="Bin" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.145, 0)
+mesh = SubResource("Mesh0")
+
+[node name="Lid" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.298, 0)
+mesh = SubResource("Mesh1")
+
+[node name="Pedal" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.037, 0.103)
+mesh = SubResource("Mesh2")

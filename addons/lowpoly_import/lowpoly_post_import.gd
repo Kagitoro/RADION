@@ -13,11 +13,15 @@ extends EditorScenePostImportPlugin
 const SMALL_SURFACE := 120
 
 func _get_import_options(path: String) -> void:
+	if path.get_file().get_basename() == "DJ_Game":
+		add_import_option("lowpoly/fit_dj_jacket",true)
 	add_import_option("lowpoly/flat",false)
 	add_import_option_advanced(TYPE_FLOAT,"lowpoly/detail",1.0,PROPERTY_HINT_RANGE,"0.05,1,0.01")
 	add_import_option_advanced(TYPE_FLOAT,"lowpoly/max_error",.05,PROPERTY_HINT_RANGE,"0.001,0.2,0.001")
 
 func _pre_process(scene: Node) -> void:
+	if scene.name == &"DJ_Game" and get_option_value("lowpoly/fit_dj_jacket"):
+		preload("res://addons/lowpoly_import/dj_jacket.gd").fit(scene)
 	var flat := bool(get_option_value("lowpoly/flat"))
 	var detail := clampf(float(get_option_value("lowpoly/detail")),.05,1.0)
 	var max_error := float(get_option_value("lowpoly/max_error"))

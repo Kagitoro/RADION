@@ -116,11 +116,11 @@ func place_equipment(id: String, peer: int, feet: Vector3, point: Vector3, yaw: 
 		return
 	var space = home.get_world_3d().direct_space_state
 	var ignore: Array[RID] = [crate.body.get_rid()]
-	var support := PhysicsRayQueryParameters3D.create(point + Vector3.UP * 0.06, point - Vector3.UP * 0.12, 1, ignore)
+	var support := PhysicsRayQueryParameters3D.create(point + Vector3.UP * 0.06, point - Vector3.UP * 0.12, 1 | Home.PICK_MASK, ignore)
 	var hit: Dictionary = space.intersect_ray(support)
 	if hit.is_empty() or hit.normal.y < 0.9 or hit.collider is CharacterBody3D:
 		return
-	var path := PhysicsRayQueryParameters3D.create(eye, hit.position + Vector3.UP * 0.02, 1, ignore)
+	var path := PhysicsRayQueryParameters3D.create(eye, hit.position + Vector3.UP * 0.02, 1 | Home.PICK_MASK, ignore)
 	if not space.intersect_ray(path).is_empty():
 		return
 	var basis := Basis(Vector3.UP, wrapf(yaw, -PI, PI))
@@ -130,7 +130,7 @@ func place_equipment(id: String, peer: int, feet: Vector3, point: Vector3, yaw: 
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = shape
 	query.transform = Transform3D(basis, hit.position + Vector3.UP * (size.y * 0.5 + 0.03))
-	query.collision_mask = 1
+	query.collision_mask = 1 | Home.PICK_MASK
 	query.exclude = ignore
 	if not space.intersect_shape(query, 1).is_empty():
 		return
@@ -252,16 +252,22 @@ func station_snapshot(station: Node, club: bool) -> Dictionary:
 	for index in range(2):
 		var player: AudioStreamPlayer = station.party.music[index]
 		var track := -1
-		if club:
+		var bundle := DJStation.bundle_index(station.sources[index]) if station.manual and player.stream != null else -1
+		if bundle >= 0:
+			track = station.party.track_titles().find(DJStation.BUNDLED[bundle].title)
+		elif club:
 			if player.stream != null and (not station.manual or station.sources[index] == 0):
 				track = 0
-		else:
+		elif player.stream is AudioStreamMP3:
 			track = home.party.tracks.find(player.stream)
-		tracks.append([track, player.has_stream_playback(), player.stream_paused, station.cue_points[index],
-			PackedFloat32Array([player.get_playback_position(), player.pitch_scale, player.volume_db,
-				station.bpm_fields[index].value, station.routing[index], station.cues[index],
-				station.loop_starts[index], station.loop_ends[index], station.loop_marks[index],
-				station.tempo_faders[index].value])])
+		var settings := PackedFloat32Array([player.get_playback_position(), player.pitch_scale, player.volume_db,
+			station.bpm_fields[index].value, station.routing[index], station.cues[index],
+			station.loop_starts[index], station.loop_ends[index], station.loop_marks[index],
+			station.tempo_faders[index].value])
+		# Older readers still use the venue index, or silence for an unknown track.
+		if bundle >= 0:
+			settings.append(float(station.sources[index]))
+		tracks.append([track, player.has_stream_playback(), player.stream_paused, station.cue_points[index], settings])
 	var mixer := []
 	for channel in range(station.deck_buses.size()):
 		var bus: int = station.deck_buses[channel]
@@ -319,8 +325,13 @@ func apply_station(station: Node, club: bool, state: Dictionary) -> void:
 		var track: Array = state.tracks[index]
 		var source: int = track[0]
 		var settings: PackedFloat32Array = track[4]
-		station.sources[index] = source
-		station.titles[index] = station.party.track_titles()[source] if source >= 0 else ""
+		var bundle_source := int(settings[10]) if settings.size() > 10 else -1
+		var bundle := DJStation.bundle_index(bundle_source)
+		station.sources[index] = bundle_source if bundle >= 0 else source
+		var venue_titles: Array = station.party.track_titles()
+		var known_venue_track := source >= 0 and source < venue_titles.size()
+		station.titles[index] = DJStation.BUNDLED[bundle].title if bundle >= 0 else (venue_titles[source] if known_venue_track else "")
+		station.track_keys[index] = DJStation.bundle_path(bundle) if bundle >= 0 else ""
 		station.paused_decks[index] = track[2]
 		station.cue_points[index] = track[3]
 		station.cues[index] = settings[5]
@@ -333,7 +344,9 @@ func apply_station(station: Node, club: bool, state: Dictionary) -> void:
 		player.pitch_scale = settings[1]
 		player.volume_db = settings[2]
 		var stream: AudioStream = null
-		if source >= 0:
+		if bundle >= 0:
+			stream = load(DJStation.bundle_path(bundle))
+		elif known_venue_track:
 			stream = club_track if club else home.party.tracks[source]
 		if player.stream != stream:
 			player.stop()
